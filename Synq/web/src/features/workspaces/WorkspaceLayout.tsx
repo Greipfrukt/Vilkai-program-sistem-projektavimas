@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet, useParams } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import { Button } from '../../components/Button'
@@ -7,7 +8,8 @@ import { LoadingScreen } from '../../components/Spinner'
 import { AppLayout, Page } from '../../layout/AppLayout'
 import { UserMenu } from '../auth/UserMenu'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
-import { useWorkspace, type Workspace } from './queries'
+import { rememberWorkspace } from './lastWorkspace'
+import { forgetOtherWorkspaces, useWorkspace, type Workspace } from './queries'
 import { WorkspaceRail } from './WorkspaceRail'
 
 /** Kontekstas vaikiniams maršrutams: <Outlet context={workspace} />. */
@@ -36,6 +38,17 @@ export function Shell({ sidebar, children }: { sidebar?: ReactNode; children: Re
 export function WorkspaceLayout() {
   const { workspaceId = '' } = useParams()
   const { data: workspace, error, isPending } = useWorkspace(workspaceId)
+  const queryClient = useQueryClient()
+
+  // Perjungus workspace išmetami kito workspace kanalai, nariai ir t.t. –
+  // jie nebus parodyti net trumpam ir nebus siunčiamos jų užklausos.
+  useEffect(() => {
+    forgetOtherWorkspaces(queryClient, workspaceId)
+  }, [queryClient, workspaceId])
+
+  useEffect(() => {
+    if (workspace) rememberWorkspace(workspace.id)
+  }, [workspace])
 
   if (isPending) {
     return (
@@ -67,7 +80,7 @@ export function WorkspaceLayout() {
 
   return (
     <Shell sidebar={<WorkspaceSidebar workspace={workspace} />}>
-      <Outlet context={{ workspace } satisfies WorkspaceOutletContext} />
+      <Outlet key={workspace.id} context={{ workspace } satisfies WorkspaceOutletContext} />
     </Shell>
   )
 }
