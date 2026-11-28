@@ -1,0 +1,68 @@
+.auth-page {
+  display: grid;
+  place-items: center;
+  min-height: 100vh;
+  padding: 24px 16px;
+  background: var(--c-surface);
+}
+
+.auth-card {
+  width: min(420px, 100%);
+  padding: 28px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  background: var(--c-bg);
+}
+
+.auth-card__brand {
+  margin-bottom: 4px;
+  font-size: 22px;
+  font-weight: 800;
+  text-align: center;
+}
+
+.auth-card__tagline {
+  margin: 0 0 20px;
+  color: var(--c-text-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.auth-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  margin-bottom: 20px;
+  border-bottom: 1px solid var(--c-border);
+}
+
+.auth-tabs a {
+  padding: 8px 0;
+  border-bottom: 3px solid transparent;
+  color: var(--c-text-muted);
+  font-weight: 600;
+  text-align: center;
+  text-decoration: none;
+}
+
+.auth-tabs a.active {
+  border-bottom-color: var(--c-text);
+  color: var(--c-text);
+}
+
+.auth-form {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.auth-card__switch {
+  margin: 16px 0 0;
+  color: var(--c-text-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.auth-card__switch a {
+  color: var(--c-accent);
+  font-weight: 600;
+}
