@@ -4,6 +4,7 @@ import { ApiError } from './api/client'
 import { ToastProvider } from './components/ToastProvider'
 import { EmptyState } from './components/EmptyState'
 import { AppLayout, Page } from './layout/AppLayout'
+import { AuthProvider } from './features/auth/AuthProvider'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -21,6 +22,7 @@ function App() {
   return (
     <QueryClientProvider client={queryClient}>
       <ToastProvider>
+        <AuthProvider>
         <BrowserRouter>
           <Routes>
             <Route
@@ -35,6 +37,7 @@ function App() {
             />
           </Routes>
         </BrowserRouter>
+        </AuthProvider>
       </ToastProvider>
     </QueryClientProvider>
   )
