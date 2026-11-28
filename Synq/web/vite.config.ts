@@ -14,6 +14,14 @@ export default defineConfig(({ mode }) => {
           target: 'http://localhost:4010',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api\/v1/, ''),
+          // Prism neišduoda tikro synq_session cookie, todėl proxy jį prideda pats.
+          // GET /sessions/current paliekamas be cookie: paleidus aplikaciją rodomas prisijungimo langas.
+          configure: (server) => {
+            server.on('proxyReq', (proxyReq, req) => {
+              const restoringSession = req.method === 'GET' && /\/sessions\/current(\?|$)/.test(req.url ?? '')
+              if (!restoringSession) proxyReq.setHeader('cookie', 'synq_session=mock')
+            })
+          },
         },
       }
     : {
