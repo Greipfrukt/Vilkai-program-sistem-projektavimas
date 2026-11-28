@@ -161,3 +161,36 @@
     display: none;
   }
 }
+
+.user-menu {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 10px;
+  padding: 12px;
+}
+
+.user-menu__who {
+  min-width: 0;
+}
+
+.user-menu__name,
+.user-menu__email {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.user-menu__name {
+  font-weight: 600;
+}
+
+.user-menu__email {
+  font-size: 12px;
+}
+
+.user-menu__actions {
+  display: flex;
+  grid-column: 1 / -1;
+  gap: 4px;
+}
