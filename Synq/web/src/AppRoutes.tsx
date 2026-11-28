@@ -1,10 +1,9 @@
 import { Route, Routes } from 'react-router-dom'
-import { EmptyState } from './components/EmptyState'
 import { GuestOnly, RequireAuth } from './features/auth/guards'
 import { LoginPage } from './features/auth/LoginPage'
 import { RegisterPage } from './features/auth/RegisterPage'
-import { UserMenu } from './features/auth/UserMenu'
-import { AppLayout, Page } from './layout/AppLayout'
+import { HomeRedirect, WorkspaceHome } from './features/workspaces/WorkspaceHome'
+import { WorkspaceLayout } from './features/workspaces/WorkspaceLayout'
 
 export function AppRoutes() {
   return (
@@ -14,23 +13,11 @@ export function AppRoutes() {
         <Route path="/register" element={<RegisterPage />} />
       </Route>
       <Route element={<RequireAuth />}>
-        <Route
-          path="*"
-          element={
-            <AppLayout
-              rail={null}
-              sidebar={
-                <div className="sidebar__footer" style={{ marginTop: 'auto' }}>
-                  <UserMenu />
-                </div>
-              }
-            >
-              <Page title="Synq">
-                <EmptyState title="Welcome to Synq">Workspaces and channels will appear here.</EmptyState>
-              </Page>
-            </AppLayout>
-          }
-        />
+        <Route index element={<HomeRedirect />} />
+        <Route path="/w/:workspaceId" element={<WorkspaceLayout />}>
+          <Route index element={<WorkspaceHome />} />
+        </Route>
+        <Route path="*" element={<HomeRedirect />} />
       </Route>
     </Routes>
   )

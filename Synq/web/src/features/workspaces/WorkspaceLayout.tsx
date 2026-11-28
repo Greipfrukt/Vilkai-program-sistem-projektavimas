@@ -1,0 +1,123 @@
+import { useState, type ReactNode } from 'react'
+import { Link, NavLink, Outlet, useParams } from 'react-router-dom'
+import { ApiError } from '../../api/client'
+import { Button } from '../../components/Button'
+import { EmptyState } from '../../components/EmptyState'
+import { LoadingScreen } from '../../components/Spinner'
+import { AppLayout, Page } from '../../layout/AppLayout'
+import { UserMenu } from '../auth/UserMenu'
+import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
+import { useWorkspace, type Workspace } from './queries'
+import { WorkspaceRail } from './WorkspaceRail'
+
+/** Kontekstas vaikiniams maršrutams: <Outlet context={workspace} />. */
+export type WorkspaceOutletContext = { workspace: Workspace }
+
+/** Rėmas be pasirinkto workspace: juosta + vartotojo meniu. */
+export function Shell({ sidebar, children }: { sidebar?: ReactNode; children: ReactNode }) {
+  return (
+    <AppLayout
+      rail={<WorkspaceRail />}
+      sidebar={
+        <>
+          {sidebar ?? <div className="sidebar__scroll" />}
+          <div className="sidebar__footer">
+            <UserMenu />
+          </div>
+        </>
+      }
+    >
+      {children}
+    </AppLayout>
+  )
+}
+
+/** /w/:workspaceId/* – pasirinkto workspace rėmas. */
+export function WorkspaceLayout() {
+  const { workspaceId = '' } = useParams()
+  const { data: workspace, error, isPending } = useWorkspace(workspaceId)
+
+  if (isPending) {
+    return (
+      <Shell>
+        <LoadingScreen label="Loading workspace…" />
+      </Shell>
+    )
+  }
+
+  if (!workspace) {
+    const notFound = error instanceof ApiError && (error.status === 404 || error.status === 403)
+    return (
+      <Shell>
+        <Page title="Workspace">
+          <EmptyState
+            title={notFound ? 'Workspace not found' : 'Could not load workspace'}
+            action={
+              <Link to="/" className="btn btn--secondary">
+                Go to my workspaces
+              </Link>
+            }
+          >
+            {notFound ? 'It does not exist or you are no longer a member.' : 'Check your connection and try again.'}
+          </EmptyState>
+        </Page>
+      </Shell>
+    )
+  }
+
+  return (
+    <Shell sidebar={<WorkspaceSidebar workspace={workspace} />}>
+      <Outlet context={{ workspace } satisfies WorkspaceOutletContext} />
+    </Shell>
+  )
+}
+
+function WorkspaceSidebar({ workspace }: { workspace: Workspace }) {
+  const base = `/w/${workspace.id}`
+  return (
+    <>
+      <div className="sidebar__header">
+        <span className="sidebar__title" title={workspace.name}>
+          {workspace.name}
+        </span>
+      </div>
+      <div className="sidebar__scroll">
+        <div className="nav-section">
+          <NavLink to={base} end className="nav-item">
+            <span className="nav-item__icon" aria-hidden>
+              ⌂
+            </span>
+            <span className="nav-item__label">Overview</span>
+          </NavLink>
+          <NavLink to={`${base}/members`} className="nav-item">
+            <span className="nav-item__icon" aria-hidden>
+              @
+            </span>
+            <span className="nav-item__label">Members</span>
+            <span className="muted">{workspace.memberCount}</span>
+          </NavLink>
+        </div>
+        {/* A-03: kanalų sąrašas (feature/A-03-channels) */}
+        {/* A-04: pokalbių sąrašas (Artūras) */}
+      </div>
+    </>
+  )
+}
+
+/** / – vartotojas be workspace mato kvietimą sukurti pirmą. */
+export function NoWorkspaces() {
+  const [creating, setCreating] = useState(false)
+  return (
+    <Shell>
+      <Page title="Synq">
+        <EmptyState
+          title="You are not in any workspace yet"
+          action={<Button onClick={() => setCreating(true)}>Create workspace</Button>}
+        >
+          Create one for your team, or ask someone to invite you.
+        </EmptyState>
+        <CreateWorkspaceDialog open={creating} onClose={() => setCreating(false)} />
+      </Page>
+    </Shell>
+  )
+}
