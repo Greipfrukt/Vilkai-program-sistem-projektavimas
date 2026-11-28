@@ -1,0 +1,59 @@
+import { useState } from 'react'
+import { NavLink } from 'react-router-dom'
+import { Spinner } from '../../components/Spinner'
+import { canManageWorkspace, type Workspace } from '../workspaces/queries'
+import { CreateChannelDialog } from './CreateChannelDialog'
+import { useJoinedChannels } from './queries'
+
+/** Šoninio meniu skyrius „Channels“: kanalai, kuriuose dalyvauju, katalogas ir kūrimas. */
+export function ChannelSidebarSection({ workspace }: { workspace: Workspace }) {
+  const { data: channels, isPending, isError } = useJoinedChannels(workspace.id)
+  const [creating, setCreating] = useState(false)
+  const canCreate = canManageWorkspace(workspace.myRole)
+  const base = `/w/${workspace.id}`
+
+  return (
+    <div className="nav-section">
+      <div className="nav-section__head">
+        <span>Channels</span>
+        {/* Kurti kanalus gali tik savininkas ir administratoriai (FR-009) */}
+        {canCreate && (
+          <button
+            type="button"
+            className="icon-btn"
+            title="Create channel"
+            aria-label="Create channel"
+            onClick={() => setCreating(true)}
+          >
+            +
+          </button>
+        )}
+      </div>
+
+      {isPending && (
+        <div style={{ padding: '4px 16px' }}>
+          <Spinner label="Loading channels" />
+        </div>
+      )}
+      {isError && <div className="nav-item muted">Could not load channels</div>}
+
+      {channels?.map((c) => (
+        <NavLink key={c.id} to={`${base}/c/${c.id}`} className="nav-item">
+          <span className="nav-item__icon" aria-label={c.visibility === 'PRIVATE' ? 'Private' : 'Public'}>
+            {c.visibility === 'PRIVATE' ? '🔒' : '#'}
+          </span>
+          <span className="nav-item__label">{c.name}</span>
+        </NavLink>
+      ))}
+
+      <NavLink to={`${base}/channels`} end className="nav-item">
+        <span className="nav-item__icon" aria-hidden>
+          ⌕
+        </span>
+        <span className="nav-item__label">Browse channels</span>
+      </NavLink>
+
+      {canCreate && <CreateChannelDialog workspaceId={workspace.id} open={creating} onClose={() => setCreating(false)} />}
+    </div>
+  )
+}
