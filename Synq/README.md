@@ -16,6 +16,26 @@ docker compose ps          # visi servisai turi būti „healthy“
 
 Gateway: <http://localhost:8080> (vienintelis portas, kurį naudoja web ir iOS). RabbitMQ UI: <http://localhost:15672>.
 
+Demo duomenys (per REST API, kartoti saugu):
+
+```sh
+./tests/seed/seed.sh          # alice@synq.test (OWNER), bob@, carol@ – slaptažodis Synq-demo-1
+```
+
+### Live endpoint'ai (veikia prieš tikrą backend'ą)
+
+Atnaujinti kiekvieno merge metu. Formos – tiksliai pagal `Synq.yaml`.
+
+| Sritis | Endpoint'ai | Užduotis |
+|---|---|---|
+| Auth | `POST /users`, `POST /sessions`, `GET/DELETE /sessions/current`, `GET/PATCH /users/me`, `GET /users/{id}` | P-05 |
+| Workspace'ai | `POST/GET /workspaces`, `GET /workspaces/{id}` | P-06 |
+| Nariai | `GET /workspaces/{id}/members`, `POST /workspaces/{id}/members` (kvietimo priėmimas) | P-06 |
+| Kvietimai | `POST/GET /workspaces/{id}/invitations`, `DELETE …/invitations/{id}`, `GET /invitations`, `GET /invitations/{token}` | P-06 |
+| Kanalai | `POST/GET /workspaces/{id}/channels`, `GET/PATCH /channels/{id}`, `GET/POST /channels/{id}/participants`, `DELETE …/participants/{userId}` | P-08 |
+| Vidiniai | `POST /internal/v1/sessions/validate`, `GET /internal/v1/access`, `GET /internal/v1/workspaces/{id}/users/{userId}/channel-ids` | P-05, P-09 |
+| Dar nėra | rolių keitimas, narių šalinimas, `ownership-transfers` (P-07); gateway limitai 429/413/504 (P-04, 2 sav.) | |
+
 ### Web
 
 ```sh
@@ -34,6 +54,17 @@ Pasikeitus `Synq.yaml`: `npm run gen:api && npm run build`.
 cd backend
 dotnet build Synq.slnx
 dotnet test Synq.slnx      # integraciniams testams reikia veikiančio Docker
+```
+
+Naujas servisas prijungia bendrą biblioteką dviem eilutėmis – `builder.AddSynqDefaults("vardas")` ir
+`app.UseSynqDefaults()` (klaidos, correlation id, JSON logai, health). Pilnas pavyzdys su DB, outbox ir
+įvykių vartotoju – `src/Synq.Workspace/Program.cs`.
+
+EF Core migracijos (taikomos automatiškai servisui startuojant):
+
+```sh
+dotnet tool restore
+dotnet ef migrations add <Pavadinimas> --project src/Synq.Workspace --output-dir Data/Migrations
 ```
 
 ### iOS
