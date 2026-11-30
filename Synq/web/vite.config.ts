@@ -24,9 +24,9 @@ export default defineConfig(({ mode }) => {
               const signedIn = req.method === 'POST' && /\/(sessions|users)(\?|$)/.test(url)
               const signedOut = req.method === 'DELETE' && /\/sessions\/current(\?|$)/.test(url)
               if (ok && signedIn) {
-                proxyRes.headers['set-cookie'] = ['synq_session=mock; Path=/; HttpOnly; SameSite=Lax']
+                proxyRes.headers['set-cookie'] = ['synq_session=mock; Path=/api; HttpOnly; SameSite=Strict']
               } else if (ok && signedOut) {
-                proxyRes.headers['set-cookie'] = ['synq_session=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0']
+                proxyRes.headers['set-cookie'] = ['synq_session=; Path=/api; HttpOnly; SameSite=Strict; Max-Age=0']
               } else {
                 delete proxyRes.headers['set-cookie']
               }
