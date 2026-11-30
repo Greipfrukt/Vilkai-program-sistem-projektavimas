@@ -47,7 +47,7 @@ export function LoginPage() {
     <AuthCard
       footer={
         <>
-          No account yet? <Link to="/register">Register</Link>
+          No account yet? <Link to="/register" replace state={location.state}>Register</Link>
         </>
       }
     >
