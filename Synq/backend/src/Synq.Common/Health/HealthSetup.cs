@@ -18,7 +18,8 @@ namespace Synq.Common.Health;
 /// <c>{"status":"UP","checks":{"postgres":"UP","rabbitmq":"UP","redis":"UP"}}</c>.
 /// <list type="bullet">
 /// <item><b>live</b> – 200, kol procesas veikia (be priklausomybių – kitaip Docker perkrautų sveiką procesą dėl DB);</item>
-/// <item><b>ready</b> – 200 tik kai visos serviso priklausomybės pasiekiamos, kitaip 503. Naudoja compose ir gateway.</item>
+/// <item><b>ready</b> – 503, jei nepasiekiamas Postgres ar Redis. Neveikiantis RabbitMQ rodomas kaip DOWN, bet atsakymas
+/// lieka 200: komandos veikia, o įvykiai laukia outbox'e. Naudoja compose ir gateway.</item>
 /// </list>
 /// </summary>
 public static class HealthSetup
@@ -29,6 +30,9 @@ public static class HealthSetup
     public const string Redis = "redis";
 
     private static readonly TimeSpan CheckTimeout = TimeSpan.FromSeconds(2);
+
+    /// <summary>Trumpesnis už gateway patikros 2 s limitą, kad pakibusi jungtis neišmestų sveikos instancijos.</summary>
+    private static readonly TimeSpan BrokerCheckTimeout = TimeSpan.FromSeconds(1);
 
     public static IHealthChecksBuilder AddSynqHealth(this IServiceCollection services) =>
         services.AddHealthChecks();
@@ -50,8 +54,8 @@ public static class HealthSetup
         builder.Add(new HealthCheckRegistration(RabbitMq, sp => new DelegateHealthCheck(async ct =>
         {
             var connection = await sp.GetRequiredService<RabbitMqConnection>().GetAsync(ct);
-            return connection.IsOpen ? HealthCheckResult.Healthy() : HealthCheckResult.Unhealthy("Connection is recovering");
-        }), HealthStatus.Unhealthy, [ReadyTag], CheckTimeout));
+            return connection.IsOpen ? HealthCheckResult.Healthy() : HealthCheckResult.Degraded("Connection is recovering");
+        }), HealthStatus.Degraded, [ReadyTag], BrokerCheckTimeout));
 
     public static IHealthChecksBuilder AddRedisCheck(this IHealthChecksBuilder builder) =>
         builder.Add(new HealthCheckRegistration(Redis, sp => new DelegateHealthCheck(async _ =>
@@ -86,7 +90,7 @@ public static class HealthSetup
         var body = new
         {
             status = report.Status == HealthStatus.Unhealthy ? "DOWN" : "UP",
-            checks = report.Entries.ToDictionary(e => e.Key, e => e.Value.Status == HealthStatus.Unhealthy ? "DOWN" : "UP"),
+            checks = report.Entries.ToDictionary(e => e.Key, e => e.Value.Status == HealthStatus.Healthy ? "UP" : "DOWN"),
         };
         context.Response.ContentType = "application/json";
         context.Response.Headers.CacheControl = "no-store";
@@ -103,7 +107,7 @@ public static class HealthSetup
             }
             catch (Exception ex)
             {
-                return HealthCheckResult.Unhealthy(ex.Message);
+                return new HealthCheckResult(context.Registration.FailureStatus, ex.Message);
             }
         }
     }
