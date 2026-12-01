@@ -98,6 +98,7 @@ namespace Synq.Auth.Data.Migrations
                         .HasColumnName("password_hash");
 
                     b.Property<int>("ProfileVersion")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer")
                         .HasColumnName("profile_version");
 

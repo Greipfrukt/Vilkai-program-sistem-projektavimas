@@ -186,6 +186,27 @@ public sealed class AuthApiTests(InfrastructureFixture infra) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Concurrent_display_name_changes_get_distinct_profile_versions()
+    {
+        var (_, body, _) = await RegisterAsync();
+        var userId = body.GetProperty("user").GetProperty("id").GetGuid();
+
+        var responses = await Task.WhenAll(Enumerable.Range(1, 5).Select(i =>
+            _factory.CreateClientAs(userId).PatchJsonAsync("/api/v1/users/me", new { displayName = $"Alice {i}" })));
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+        var events = await db.Set<OutboxMessage>().Where(o => o.AggregateId == userId).ToListAsync();
+        Assert.Equal([1, 2, 3, 4, 5, 6], events.Select(ProfileVersion).Order());
+
+        // Didžiausios versijos įvykis turi tą patį vardą kaip Auth DB – kitaip projekcijos liktų su kitu vardu.
+        var latest = events.MaxBy(ProfileVersion)!;
+        var latestName = JsonDocument.Parse(latest.Body).RootElement.GetProperty("payload").GetProperty("displayName").GetString();
+        Assert.Equal((await db.Users.SingleAsync(u => u.Id == userId)).DisplayName, latestName);
+    }
+
+    [Fact]
     public async Task Other_users_profile_is_hidden_without_a_shared_workspace()
     {
         var (_, a, _) = await RegisterAsync();
