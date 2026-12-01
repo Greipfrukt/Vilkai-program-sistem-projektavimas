@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Synq.Auth.Data;
+using Synq.Auth.Domain;
 using Synq.Common.Events;
 using Synq.Common.Events.Outbox;
 using Synq.TestKit;
@@ -129,6 +130,35 @@ public sealed class AuthApiTests(InfrastructureFixture infra) : IAsyncLifetime
         Assert.Equal(HttpStatusCode.TooManyRequests, response.StatusCode);
         Assert.Equal("RATE_LIMITED", (await response.ReadErrorAsync()).Code);
         Assert.True(response.Headers.RetryAfter?.Delta > TimeSpan.Zero);
+    }
+
+    private async Task<HttpStatusCode> SignInFromAsync(string ip, string email, string password)
+    {
+        using var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", ip);
+        return (await client.PostJsonAsync("/api/v1/sessions", new { email, password })).StatusCode;
+    }
+
+    [Fact]
+    public async Task Failed_sign_ins_from_another_ip_do_not_lock_out_the_owner()
+    {
+        var (_, _, email) = await RegisterAsync();
+        for (var i = 0; i < LoginRateLimiter.MaxFailuresPerIp; i++)
+            await SignInFromAsync("203.0.113.1", email, "wrong-password");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await SignInFromAsync("203.0.113.1", email, "correct-horse-1"));
+        Assert.Equal(HttpStatusCode.Created, await SignInFromAsync("203.0.113.2", email, "correct-horse-1"));
+    }
+
+    [Fact]
+    public async Task Failed_sign_ins_from_many_ips_hit_the_total_limit()
+    {
+        var (_, _, email) = await RegisterAsync();
+        var limiter = _factory.Services.GetRequiredService<LoginRateLimiter>();
+        for (var i = 0; i < LoginRateLimiter.MaxFailuresTotal; i++)
+            await limiter.RecordFailureAsync(email, $"198.51.100.{i}");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await SignInFromAsync("203.0.113.3", email, "correct-horse-1"));
     }
 
     [Fact]
