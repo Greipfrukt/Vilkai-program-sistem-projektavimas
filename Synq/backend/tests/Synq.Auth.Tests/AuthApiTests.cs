@@ -3,6 +3,7 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using Synq.Auth.Data;
+using Synq.Auth.Domain;
 using Synq.Common.Events;
 using Synq.Common.Events.Outbox;
 using Synq.TestKit;
@@ -131,6 +132,35 @@ public sealed class AuthApiTests(InfrastructureFixture infra) : IAsyncLifetime
         Assert.True(response.Headers.RetryAfter?.Delta > TimeSpan.Zero);
     }
 
+    private async Task<HttpStatusCode> SignInFromAsync(string ip, string email, string password)
+    {
+        using var client = _factory.CreateClient();
+        client.DefaultRequestHeaders.Add("X-Forwarded-For", ip);
+        return (await client.PostJsonAsync("/api/v1/sessions", new { email, password })).StatusCode;
+    }
+
+    [Fact]
+    public async Task Failed_sign_ins_from_another_ip_do_not_lock_out_the_owner()
+    {
+        var (_, _, email) = await RegisterAsync();
+        for (var i = 0; i < LoginRateLimiter.MaxFailuresPerIp; i++)
+            await SignInFromAsync("203.0.113.1", email, "wrong-password");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await SignInFromAsync("203.0.113.1", email, "correct-horse-1"));
+        Assert.Equal(HttpStatusCode.Created, await SignInFromAsync("203.0.113.2", email, "correct-horse-1"));
+    }
+
+    [Fact]
+    public async Task Failed_sign_ins_from_many_ips_hit_the_total_limit()
+    {
+        var (_, _, email) = await RegisterAsync();
+        var limiter = _factory.Services.GetRequiredService<LoginRateLimiter>();
+        for (var i = 0; i < LoginRateLimiter.MaxFailuresTotal; i++)
+            await limiter.RecordFailureAsync(email, $"198.51.100.{i}");
+
+        Assert.Equal(HttpStatusCode.TooManyRequests, await SignInFromAsync("203.0.113.3", email, "correct-horse-1"));
+    }
+
     [Fact]
     public async Task Validate_returns_session_and_sign_out_revokes_it()
     {
@@ -183,6 +213,27 @@ public sealed class AuthApiTests(InfrastructureFixture infra) : IAsyncLifetime
         var events = await db.Set<OutboxMessage>().Where(o => o.AggregateId == userId).OrderBy(o => o.OccurredAtUtc).ToListAsync();
         Assert.Equal(2, events.Count);
         Assert.Equal(2, ProfileVersion(events[1]));
+    }
+
+    [Fact]
+    public async Task Concurrent_display_name_changes_get_distinct_profile_versions()
+    {
+        var (_, body, _) = await RegisterAsync();
+        var userId = body.GetProperty("user").GetProperty("id").GetGuid();
+
+        var responses = await Task.WhenAll(Enumerable.Range(1, 5).Select(i =>
+            _factory.CreateClientAs(userId).PatchJsonAsync("/api/v1/users/me", new { displayName = $"Alice {i}" })));
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<AuthDbContext>();
+        var events = await db.Set<OutboxMessage>().Where(o => o.AggregateId == userId).ToListAsync();
+        Assert.Equal([1, 2, 3, 4, 5, 6], events.Select(ProfileVersion).Order());
+
+        // Didžiausios versijos įvykis turi tą patį vardą kaip Auth DB – kitaip projekcijos liktų su kitu vardu.
+        var latest = events.MaxBy(ProfileVersion)!;
+        var latestName = JsonDocument.Parse(latest.Body).RootElement.GetProperty("payload").GetProperty("displayName").GetString();
+        Assert.Equal((await db.Users.SingleAsync(u => u.Id == userId)).DisplayName, latestName);
     }
 
     [Fact]

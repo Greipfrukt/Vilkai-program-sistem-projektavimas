@@ -15,6 +15,8 @@ namespace Synq.Auth.Api;
 /// <summary>POST /users, GET/PATCH /users/me, GET /users/{id} (P-05, FR-001, FR-003).</summary>
 public static class UsersEndpoints
 {
+    private const int MaxUpdateAttempts = 10;
+
     public static void MapUsersEndpoints(this IEndpointRouteBuilder app)
     {
         var users = app.MapGroup("/api/v1/users");
@@ -79,15 +81,26 @@ public static class UsersEndpoints
         var displayName = v.Text("displayName", request.DisplayName, min: 1, max: 50);
         v.ThrowIfInvalid();
 
-        var user = await FindCurrentUser(db, http, ct);
-        if (user.DisplayName != displayName)
+        for (var attempt = 1; ; attempt++)
         {
+            var user = await FindCurrentUser(db, http, ct);
+            if (user.DisplayName == displayName)
+                return Results.Ok(OwnUserDto.From(user));
+
             user.DisplayName = displayName;
             user.ProfileVersion++;
             outbox.Enqueue(db, EventTypes.UserProfileUpdated, user.Id, null, ProfileEvent(user));
-            await db.SaveChangesAsync(ct);
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                return Results.Ok(OwnUserDto.From(user));
+            }
+            catch (DbUpdateConcurrencyException) when (attempt < MaxUpdateAttempts)
+            {
+                // Profilį ką tik pakeitė kita užklausa – kartojame su nauja versija, kad dvi užklausos negautų tos pačios.
+                db.ChangeTracker.Clear();
+            }
         }
-        return Results.Ok(OwnUserDto.From(user));
     }
 
     /// <summary>

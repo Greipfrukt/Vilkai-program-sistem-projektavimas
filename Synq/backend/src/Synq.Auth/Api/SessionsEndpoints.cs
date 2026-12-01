@@ -29,7 +29,8 @@ public static class SessionsEndpoints
         var password = v.Password("password", request.Password, min: 1, max: 128);
         v.ThrowIfInvalid();
 
-        if (await rateLimiter.GetRetryAfterAsync(email) is { } retryAfter)
+        var ip = ClientIp(http);
+        if (await rateLimiter.GetRetryAfterAsync(email, ip) is { } retryAfter)
             throw new ApiException(ErrorCodes.RateLimited, retryAfterSeconds: retryAfter);
 
         var user = await db.Users.FirstOrDefaultAsync(u => u.Email == email, ct);
@@ -38,7 +39,7 @@ public static class SessionsEndpoints
 
         if (user is null || !hasher.Verify(password, user.PasswordHash))
         {
-            await rateLimiter.RecordFailureAsync(email);
+            await rateLimiter.RecordFailureAsync(email, ip);
             // Tas pats atsakymas neteisingam el. paštui ir slaptažodžiui – neatskleidžiame, kurie el. paštai užregistruoti.
             throw new ApiException(ErrorCodes.InvalidCredentials);
         }
@@ -50,6 +51,12 @@ public static class SessionsEndpoints
         sessions.WriteCookie(http.Response, token, session);
         return Results.Created((string?)null, SessionInfoDto.From(session, user));
     }
+
+    /// <summary>Auth mato tik gateway jungtį; tikrą kliento IP YARP įrašo paskutinį į X-Forwarded-For.</summary>
+    private static string ClientIp(HttpContext http) =>
+        http.Request.Headers["X-Forwarded-For"].ToString().Split(',')[^1].Trim() is { Length: > 0 } ip
+            ? ip
+            : http.Connection.RemoteIpAddress?.ToString() ?? "unknown";
 
     private static async Task<IResult> GetCurrent(AuthDbContext db, SessionService sessions, HttpContext http, CancellationToken ct)
     {

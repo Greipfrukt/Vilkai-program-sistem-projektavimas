@@ -26,6 +26,7 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbC
             e.HasIndex(x => x.Email).IsUnique();
             e.Property(x => x.DisplayName).HasMaxLength(200);
             e.Property(x => x.PasswordHash).HasMaxLength(200);
+            e.Property(x => x.ProfileVersion).IsConcurrencyToken();
         });
 
         modelBuilder.Entity<Session>(e =>
