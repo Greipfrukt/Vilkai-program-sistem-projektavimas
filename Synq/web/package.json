@@ -12,8 +12,11 @@
     "mock": "prism mock ../Synq.yaml -p 4010"
   },
   "dependencies": {
+    "@tanstack/react-query": "^5.108.4",
+    "openapi-fetch": "^0.17.0",
     "react": "^19.1.0",
-    "react-dom": "^19.1.0"
+    "react-dom": "^19.1.0",
+    "react-router-dom": "^7.18.7"
   },
   "devDependencies": {
     "@eslint/js": "^9.25.0",

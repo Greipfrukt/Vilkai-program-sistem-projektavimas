@@ -1,8 +1,71 @@
+/* Dizaino kintamieji – naudoti juos, o ne spalvų kodus komponentuose. */
 :root {
   font-family: system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   line-height: 1.5;
+  color-scheme: light;
+
+  --c-bg: #ffffff;
+  --c-surface: #f6f7f9;
+  --c-surface-2: #eceef2;
+  --c-rail: #2b2f36;
+  --c-rail-text: #e8eaee;
+  --c-border: #d9dce2;
+  --c-text: #1d2127;
+  --c-text-muted: #5d6573;
+  --c-accent: #2f5bd3;
+  --c-accent-hover: #2449ad;
+  --c-accent-soft: #e6ecfb;
+  --c-danger: #c62828;
+  --c-danger-soft: #fdecec;
+  --c-success: #2e7d32;
+  --c-online: #3aa55d;
+  --c-focus: #7da2ff;
+
+  --radius: 6px;
+  --radius-lg: 10px;
+  --shadow: 0 8px 28px rgba(16, 24, 40, 0.18);
+  --rail-w: 68px;
+  --sidebar-w: 248px;
+
+  color: var(--c-text);
+  background: var(--c-bg);
+}
+
+* {
+  box-sizing: border-box;
 }
 
 body {
   margin: 0;
+  min-height: 100vh;
+}
+
+#root {
+  min-height: 100vh;
+}
+
+h1,
+h2,
+h3 {
+  margin: 0;
+  line-height: 1.25;
+}
+
+/* Matomas fokusas klaviatūros naudotojams (A-09). */
+:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: 2px;
+}
+
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+.muted {
+  color: var(--c-text-muted);
 }
