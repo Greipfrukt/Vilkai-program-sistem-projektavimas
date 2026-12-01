@@ -27,11 +27,15 @@ public sealed class OutboxMessage
 public static class OutboxModelBuilderExtensions
 {
     /// <summary>
-    /// Prideda <c>outbox</c> ir <c>processed_event</c> lenteles į serviso schemą.
+    /// Prideda <c>outbox</c> ir <c>processed_event</c> lenteles į serviso schemą
+    /// ir nustato ją kaip numatytąją visam kontekstui.
     /// Kviesti iš kiekvieno serviso <c>DbContext.OnModelCreating</c>.
     /// </summary>
-    public static ModelBuilder AddSynqOutbox(this ModelBuilder modelBuilder)
+    public static ModelBuilder AddSynqOutbox(this ModelBuilder modelBuilder, string schema)
     {
+        ArgumentException.ThrowIfNullOrWhiteSpace(schema);
+        modelBuilder.HasDefaultSchema(schema);
+
         modelBuilder.Entity<OutboxMessage>(e =>
         {
             e.ToTable("outbox");

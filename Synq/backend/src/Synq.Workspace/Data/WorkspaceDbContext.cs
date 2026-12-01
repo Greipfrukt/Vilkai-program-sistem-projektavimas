@@ -85,7 +85,7 @@ public sealed class WorkspaceDbContext(DbContextOptions<WorkspaceDbContext> opti
             e.HasOne(x => x.Channel).WithMany(c => c.Participants).HasForeignKey(x => x.ChannelId).OnDelete(DeleteBehavior.Cascade);
         });
 
-        modelBuilder.AddSynqOutbox();
+        modelBuilder.AddSynqOutbox(Schema);
     }
 
     /// <summary>
