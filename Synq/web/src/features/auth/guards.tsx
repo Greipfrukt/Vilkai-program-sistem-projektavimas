@@ -1,0 +1,26 @@
+import { Navigate, Outlet, useLocation } from 'react-router-dom'
+import { LoadingScreen } from '../../components/Spinner'
+import { useAuth } from './authContext'
+
+/** Neprisijungęs vartotojas nukreipiamas į /login; po prisijungimo grąžinamas atgal. */
+export function RequireAuth() {
+  const { status } = useAuth()
+  const location = useLocation()
+
+  if (status === 'loading') return <LoadingScreen label="Restoring session…" />
+  if (status === 'anonymous') {
+    return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
+  }
+  return <Outlet />
+}
+
+/** /login ir /register prisijungusiam vartotojui nerodomi. */
+export function GuestOnly() {
+  const { status } = useAuth()
+  const location = useLocation()
+  const from = (location.state as { from?: string } | null)?.from ?? '/'
+
+  if (status === 'loading') return <LoadingScreen label="Restoring session…" />
+  if (status === 'authenticated') return <Navigate to={from} replace />
+  return <Outlet />
+}

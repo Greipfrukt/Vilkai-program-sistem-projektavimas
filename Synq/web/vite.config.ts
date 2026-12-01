@@ -14,12 +14,22 @@ export default defineConfig(({ mode }) => {
           target: 'http://localhost:4010',
           changeOrigin: true,
           rewrite: (path) => path.replace(/^\/api\/v1/, ''),
-          // Prism neišduoda tikro synq_session cookie, todėl proxy jį prideda pats.
-          // GET /sessions/current paliekamas be cookie: paleidus aplikaciją rodomas prisijungimo langas.
+          // Prism grąžina „Set-Cookie: string“, todėl proxy jį pakeičia tikru synq_session cookie.
+          // Taip mock režime sesija elgiasi kaip su backend'u: išlieka perkrovus puslapį,
+          // dingsta atsijungus, o be jos apsaugoti endpoint'ai grąžina 401.
           configure: (server) => {
-            server.on('proxyReq', (proxyReq, req) => {
-              const restoringSession = req.method === 'GET' && /\/sessions\/current(\?|$)/.test(req.url ?? '')
-              if (!restoringSession) proxyReq.setHeader('cookie', 'synq_session=mock')
+            server.on('proxyRes', (proxyRes, req) => {
+              const url = req.url ?? ''
+              const ok = (proxyRes.statusCode ?? 500) < 300
+              const signedIn = req.method === 'POST' && /\/(sessions|users)(\?|$)/.test(url)
+              const signedOut = req.method === 'DELETE' && /\/sessions\/current(\?|$)/.test(url)
+              if (ok && signedIn) {
+                proxyRes.headers['set-cookie'] = ['synq_session=mock; Path=/api; HttpOnly; SameSite=Strict']
+              } else if (ok && signedOut) {
+                proxyRes.headers['set-cookie'] = ['synq_session=; Path=/api; HttpOnly; SameSite=Strict; Max-Age=0']
+              } else {
+                delete proxyRes.headers['set-cookie']
+              }
             })
           },
         },
