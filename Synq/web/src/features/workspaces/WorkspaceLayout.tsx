@@ -7,6 +7,7 @@ import { EmptyState } from '../../components/EmptyState'
 import { LoadingScreen } from '../../components/Spinner'
 import { AppLayout, Page } from '../../layout/AppLayout'
 import { UserMenu } from '../auth/UserMenu'
+import { ChannelSidebarSection } from '../channels/ChannelSidebarSection'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
 import { rememberWorkspace } from './lastWorkspace'
 import { forgetOtherWorkspaces, useWorkspace, type Workspace } from './queries'
@@ -110,7 +111,7 @@ function WorkspaceSidebar({ workspace }: { workspace: Workspace }) {
             <span className="muted">{workspace.memberCount}</span>
           </NavLink>
         </div>
-        {/* A-03: kanalų sąrašas (feature/A-03-channels) */}
+        <ChannelSidebarSection workspace={workspace} />
         {/* A-04: pokalbių sąrašas (Artūras) */}
       </div>
     </>

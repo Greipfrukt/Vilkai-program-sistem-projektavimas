@@ -2,6 +2,8 @@ import { Route, Routes } from 'react-router-dom'
 import { GuestOnly, RequireAuth } from './features/auth/guards'
 import { LoginPage } from './features/auth/LoginPage'
 import { RegisterPage } from './features/auth/RegisterPage'
+import { ChannelCatalogPage } from './features/channels/ChannelCatalogPage'
+import { ChannelPage } from './features/channels/ChannelPage'
 import { MembersPage } from './features/workspaces/MembersPage'
 import { HomeRedirect, WorkspaceHome } from './features/workspaces/WorkspaceHome'
 import { WorkspaceLayout } from './features/workspaces/WorkspaceLayout'
@@ -18,6 +20,8 @@ export function AppRoutes() {
         <Route path="/w/:workspaceId" element={<WorkspaceLayout />}>
           <Route index element={<WorkspaceHome />} />
           <Route path="members" element={<MembersPage />} />
+          <Route path="channels" element={<ChannelCatalogPage />} />
+          <Route path="c/:channelId" element={<ChannelPage />} />
         </Route>
         <Route path="*" element={<HomeRedirect />} />
       </Route>
