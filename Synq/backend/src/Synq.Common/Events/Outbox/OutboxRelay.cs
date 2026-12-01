@@ -33,12 +33,15 @@ public sealed class OutboxRelay<TDb>(
 
     protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
+        // Prieš ciklą: konfigūracijos klaida turi sustabdyti servisą, o ne kartotis loge.
+        var schema = GetSchema();
+
         while (!stoppingToken.IsCancellationRequested)
         {
             var published = 0;
             try
             {
-                published = await PublishBatchAsync(stoppingToken);
+                published = await PublishBatchAsync(schema, stoppingToken);
             }
             catch (OperationCanceledException) when (stoppingToken.IsCancellationRequested)
             {
@@ -61,11 +64,18 @@ public sealed class OutboxRelay<TDb>(
         await DisposeChannelAsync();
     }
 
-    private async Task<int> PublishBatchAsync(CancellationToken ct)
+    private string GetSchema()
+    {
+        using var scope = scopes.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<TDb>();
+        return db.Model.GetDefaultSchema()
+            ?? throw new InvalidOperationException($"{typeof(TDb).Name} has no default schema.");
+    }
+
+    private async Task<int> PublishBatchAsync(string schema, CancellationToken ct)
     {
         await using var scope = scopes.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<TDb>();
-        var schema = db.Model.GetDefaultSchema() ?? "public";
 
         // Schema – iš mūsų pačių EF modelio (ne vartotojo įvestis), todėl įterpti saugu.
         var sql = $"""

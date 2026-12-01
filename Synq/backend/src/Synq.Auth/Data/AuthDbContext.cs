@@ -43,7 +43,7 @@ public sealed class AuthDbContext(DbContextOptions<AuthDbContext> options) : DbC
             e.HasIndex(x => x.UserId);
         });
 
-        modelBuilder.AddSynqOutbox();
+        modelBuilder.AddSynqOutbox(Schema);
     }
 }
 

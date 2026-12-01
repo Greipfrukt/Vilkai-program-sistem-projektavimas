@@ -30,10 +30,14 @@ public class ValidatorTests
         v.Password("password", "short", min: 8, max: 128);
 
         var ex = Assert.Throws<ApiException>(v.ThrowIfInvalid);
-        Assert.Equal(ErrorCodes.ValidationFailed, ex.Code);
-        Assert.Equal(422, ex.Status);
-        Assert.Equal(["email", "displayName", "password"], ex.FieldErrors!.Select(e => e.Field));
-        Assert.Equal([FieldErrorCodes.InvalidFormat, FieldErrorCodes.Required, FieldErrorCodes.TooShort], ex.FieldErrors!.Select(e => e.Code));
+        Assert.Equal((ErrorCodes.ValidationFailed, 422), (ex.Code, ex.Status));
+        Assert.Equal(
+            [
+                ("email", FieldErrorCodes.InvalidFormat),
+                ("displayName", FieldErrorCodes.Required),
+                ("password", FieldErrorCodes.TooShort),
+            ],
+            ex.FieldErrors!.Select(e => (e.Field, e.Code)));
     }
 
     [Fact]
