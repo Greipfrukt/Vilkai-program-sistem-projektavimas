@@ -1,7 +1,7 @@
 namespace Synq.Common.Errors;
 
 /// <summary>
-/// Visas klaidų kodų katalogas iš Synq.yaml („Error code catalogue“) su HTTP statusais (P-02).
+/// Klaidų kodų katalogas iš Synq.yaml („Error code catalogue“) be failų serviso kodų, su HTTP statusais (P-02).
 /// Kodas yra stabilus raktas klientų kalbų failams – nekeisti be susitarimo.
 /// </summary>
 public static class ErrorCodes
@@ -23,14 +23,10 @@ public static class ErrorCodes
     public const string InvitationRevoked = "INVITATION_REVOKED";
     public const string OwnerMustTransfer = "OWNER_MUST_TRANSFER";
     public const string EditConflict = "EDIT_CONFLICT";
-    public const string FileNotReady = "FILE_NOT_READY";
-    public const string FileAttached = "FILE_ATTACHED";
     public const string PayloadTooLarge = "PAYLOAD_TOO_LARGE";
-    public const string FileTooLarge = "FILE_TOO_LARGE";
     public const string UnsupportedMediaType = "UNSUPPORTED_MEDIA_TYPE";
     public const string ValidationFailed = "VALIDATION_FAILED";
     public const string NotAMember = "NOT_A_MEMBER";
-    public const string AttachmentNotReady = "ATTACHMENT_NOT_READY";
     public const string UnknownEmoji = "UNKNOWN_EMOJI";
     public const string UseOwnershipTransfer = "USE_OWNERSHIP_TRANSFER";
     public const string UnarchiveNotSupported = "UNARCHIVE_NOT_SUPPORTED";
@@ -60,14 +56,10 @@ public static class ErrorCodes
             [InvitationRevoked] = (409, "This invitation has been revoked."),
             [OwnerMustTransfer] = (409, "The owner must transfer ownership first."),
             [EditConflict] = (409, "The message was changed by someone else."),
-            [FileNotReady] = (409, "The file is not ready."),
-            [FileAttached] = (409, "An attached file cannot be cancelled."),
             [PayloadTooLarge] = (413, "The request body is too large."),
-            [FileTooLarge] = (413, "The file is too large."),
             [UnsupportedMediaType] = (415, "This file type is not allowed."),
             [ValidationFailed] = (422, "Some fields are invalid."),
             [NotAMember] = (422, "The user is not a member of this workspace."),
-            [AttachmentNotReady] = (422, "The attachment is not ready."),
             [UnknownEmoji] = (422, "This emoji is not supported."),
             [UseOwnershipTransfer] = (422, "Use ownership transfer to change the owner."),
             [UnarchiveNotSupported] = (422, "Archived channels cannot be unarchived."),
