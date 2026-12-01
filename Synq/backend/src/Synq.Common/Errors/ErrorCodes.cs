@@ -57,7 +57,7 @@ public static class ErrorCodes
             [OwnerMustTransfer] = (409, "The owner must transfer ownership first."),
             [EditConflict] = (409, "The message was changed by someone else."),
             [PayloadTooLarge] = (413, "The request body is too large."),
-            [UnsupportedMediaType] = (415, "This file type is not allowed."),
+            [UnsupportedMediaType] = (415, "This content type is not supported."),
             [ValidationFailed] = (422, "Some fields are invalid."),
             [NotAMember] = (422, "The user is not a member of this workspace."),
             [UnknownEmoji] = (422, "This emoji is not supported."),
