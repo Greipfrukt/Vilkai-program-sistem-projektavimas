@@ -1,0 +1,148 @@
+/* Workspace juosta */
+.rail-item {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 12px;
+  background: transparent;
+  color: var(--c-rail-text);
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.rail-item::before {
+  position: absolute;
+  left: -12px;
+  width: 4px;
+  height: 0;
+  border-radius: 0 4px 4px 0;
+  background: var(--c-rail-text);
+  content: '';
+  transition: height 0.15s;
+}
+
+.rail-item:hover::before {
+  height: 16px;
+}
+
+.rail-item.active::before {
+  height: 32px;
+}
+
+.rail-item.active .avatar {
+  outline: 2px solid var(--c-rail-text);
+  outline-offset: 1px;
+}
+
+.rail-item--add {
+  border: 1px dashed currentColor;
+  font-size: 22px;
+  opacity: 0.75;
+}
+
+.rail-item--add:hover {
+  opacity: 1;
+}
+
+.rail-error {
+  color: var(--c-danger);
+  font-weight: 800;
+}
+
+/* Workspace apžvalga */
+.ws-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin-bottom: 20px;
+  color: var(--c-text-muted);
+  font-size: 14px;
+}
+
+.role-badge {
+  display: inline-block;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: var(--c-surface-2);
+  color: var(--c-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.role-badge--OWNER {
+  background: var(--c-accent-soft);
+  color: var(--c-accent-hover);
+}
+
+.role-badge--ADMINISTRATOR {
+  background: #e6f4ec;
+  color: #2a7a50;
+}
+
+/* Narių sąrašas */
+.members-toolbar {
+  display: grid;
+  grid-template-columns: minmax(180px, 1fr) 160px 180px;
+  align-items: end;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+@media (max-width: 760px) {
+  .members-toolbar {
+    grid-template-columns: 1fr;
+  }
+}
+
+.member-list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  list-style: none;
+}
+
+.member-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.member-row + .member-row {
+  border-top: 1px solid var(--c-border);
+}
+
+.member-row__name {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.member-row__email {
+  overflow: hidden;
+  font-size: 13px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.member-row__joined {
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.pager {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 12px;
+  font-size: 14px;
+}
