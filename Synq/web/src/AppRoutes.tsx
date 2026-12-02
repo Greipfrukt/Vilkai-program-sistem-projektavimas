@@ -5,6 +5,7 @@ import { RegisterPage } from './features/auth/RegisterPage'
 import { ChannelCatalogPage } from './features/channels/ChannelCatalogPage'
 import { ChannelPage } from './features/channels/ChannelPage'
 import { InvitationsPage } from './features/invitations/InvitationsPage'
+import { InvitePage } from './features/invitations/InvitePage'
 import { MembersPage } from './features/workspaces/MembersPage'
 import { HomeRedirect, WorkspaceHome } from './features/workspaces/WorkspaceHome'
 import { WorkspaceLayout } from './features/workspaces/WorkspaceLayout'
@@ -12,6 +13,8 @@ import { WorkspaceLayout } from './features/workspaces/WorkspaceLayout'
 export function AppRoutes() {
   return (
     <Routes>
+      {/* veikia ir neprisijungus */}
+      <Route path="/invite/:token" element={<InvitePage />} />
       <Route element={<GuestOnly />}>
         <Route path="/login" element={<LoginPage />} />
         <Route path="/register" element={<RegisterPage />} />
