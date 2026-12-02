@@ -8,6 +8,7 @@ import { LoadingScreen } from '../../components/Spinner'
 import { AppLayout, Page } from '../../layout/AppLayout'
 import { UserMenu } from '../auth/UserMenu'
 import { ChannelSidebarSection } from '../channels/ChannelSidebarSection'
+import { MyInvitationsList } from '../invitations/MyInvitations'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
 import { rememberWorkspace } from './lastWorkspace'
 import { canManageWorkspace, forgetOtherWorkspaces, useWorkspace, type Workspace } from './queries'
@@ -138,6 +139,9 @@ export function NoWorkspaces() {
         >
           Create one for your team, or ask someone to invite you.
         </EmptyState>
+        <div className="invite-section" style={{ margin: '24px auto 0' }}>
+          <MyInvitationsList hideWhenEmpty />
+        </div>
         <CreateWorkspaceDialog open={creating} onClose={() => setCreating(false)} />
       </Page>
     </Shell>
