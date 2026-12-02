@@ -58,3 +58,54 @@
   color: var(--c-text-muted);
   text-align: center;
 }
+
+/* Dalyviai */
+.participants {
+  max-width: 560px;
+  padding: 12px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+}
+
+.participant-add {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: end;
+  gap: 8px;
+  margin-bottom: 10px;
+}
+
+.participant-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.participant-row {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 10px;
+  min-height: 36px;
+}
+
+.participant-row__name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Kanalo nustatymai */
+.danger-zone {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-top: 6px;
+  padding: 12px;
+  border: 1px solid var(--c-danger-soft);
+  border-radius: var(--radius);
+}
