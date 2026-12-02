@@ -79,3 +79,42 @@ export function useJoinChannel(workspaceId: string) {
     onSuccess: () => queryClient.invalidateQueries({ queryKey: channelKeys.all(workspaceId) }),
   })
 }
+
+export type Participant = Schemas['Participant']
+
+const participantsKey = (workspaceId: string, channelId: string) =>
+  ['ws', workspaceId, 'channels', 'participants', channelId] as const
+
+export function useUpdateChannel(workspaceId: string, channelId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (body: Schemas['UpdateChannelRequest']) =>
+      call(api.PATCH('/channels/{channelId}', { params: { path: { channelId } }, body })),
+    onSuccess: (channel) => {
+      queryClient.setQueryData(channelKeys.detail(workspaceId, channelId), channel)
+      return queryClient.invalidateQueries({ queryKey: channelKeys.all(workspaceId) })
+    },
+  })
+}
+
+export function useChannelParticipants(workspaceId: string, channelId: string) {
+  return useQuery({
+    queryKey: participantsKey(workspaceId, channelId),
+    queryFn: () =>
+      call(
+        api.GET('/channels/{channelId}/participants', {
+          params: { path: { channelId }, query: { limit: 100 } },
+        }),
+      ),
+  })
+}
+
+// jei userId = mano id, tai išėjimas iš kanalo
+export function useRemoveParticipant(workspaceId: string, channelId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (userId: string) =>
+      call(api.DELETE('/channels/{channelId}/participants/{userId}', { params: { path: { channelId, userId } } })),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: channelKeys.all(workspaceId) }),
+  })
+}
