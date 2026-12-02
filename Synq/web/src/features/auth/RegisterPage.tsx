@@ -75,7 +75,8 @@ export function RegisterPage() {
         <TextField
           label="Email"
           type="email"
-          autoComplete="email"
+          name="email"
+          autoComplete="username"
           maxLength={LIMITS.emailMax}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -84,7 +85,8 @@ export function RegisterPage() {
         />
         <TextField
           label="Display name"
-          autoComplete="name"
+          name="displayName"
+          autoComplete="nickname"
           maxLength={LIMITS.displayNameMax}
           showCount
           value={displayName}
@@ -95,6 +97,7 @@ export function RegisterPage() {
         <TextField
           label="Password"
           type="password"
+          name="password"
           autoComplete="new-password"
           maxLength={LIMITS.passwordMax}
           value={password}
