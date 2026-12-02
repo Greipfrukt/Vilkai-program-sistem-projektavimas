@@ -4,6 +4,7 @@ import { LoginPage } from './features/auth/LoginPage'
 import { RegisterPage } from './features/auth/RegisterPage'
 import { ChannelCatalogPage } from './features/channels/ChannelCatalogPage'
 import { ChannelPage } from './features/channels/ChannelPage'
+import { InvitationsPage } from './features/invitations/InvitationsPage'
 import { MembersPage } from './features/workspaces/MembersPage'
 import { HomeRedirect, WorkspaceHome } from './features/workspaces/WorkspaceHome'
 import { WorkspaceLayout } from './features/workspaces/WorkspaceLayout'
@@ -20,6 +21,7 @@ export function AppRoutes() {
         <Route path="/w/:workspaceId" element={<WorkspaceLayout />}>
           <Route index element={<WorkspaceHome />} />
           <Route path="members" element={<MembersPage />} />
+          <Route path="invitations" element={<InvitationsPage />} />
           <Route path="channels" element={<ChannelCatalogPage />} />
           <Route path="c/:channelId" element={<ChannelPage />} />
         </Route>
