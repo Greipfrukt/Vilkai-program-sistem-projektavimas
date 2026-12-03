@@ -1,4 +1,5 @@
-import { useState } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
+import { useEffect, useState } from 'react'
 import { useOutletContext } from 'react-router-dom'
 import { errorMessage } from '../../api/client'
 import { Avatar } from '../../components/Avatar'
@@ -8,7 +9,7 @@ import { Spinner } from '../../components/Spinner'
 import { SelectField, TextField } from '../../components/TextField'
 import { useDebouncedValue } from '../../components/useDebouncedValue'
 import { Page } from '../../layout/AppLayout'
-import { ROLE_LABEL, useMembers, type MemberSort, type WorkspaceRole } from './queries'
+import { keys, ROLE_LABEL, useMembers, type MemberSort, type WorkspaceRole } from './queries'
 import type { WorkspaceOutletContext } from './WorkspaceLayout'
 
 const PAGE_SIZE = 50
@@ -36,6 +37,15 @@ export function MembersPage() {
     offset,
     limit: PAGE_SIZE,
   })
+
+  // kai kažkas prisijungia per kvietimą, skaičius šone būna pasenęs
+  const queryClient = useQueryClient()
+  const unfilteredTotal = !q && !role ? data?.total : undefined
+  useEffect(() => {
+    if (unfilteredTotal !== undefined && unfilteredTotal !== workspace.memberCount) {
+      void queryClient.invalidateQueries({ queryKey: keys.workspace(workspace.id) })
+    }
+  }, [unfilteredTotal, workspace.memberCount, workspace.id, queryClient])
 
   // Pakeitus filtrą grįžtame į pirmą puslapį.
   function changeFilter(apply: () => void) {

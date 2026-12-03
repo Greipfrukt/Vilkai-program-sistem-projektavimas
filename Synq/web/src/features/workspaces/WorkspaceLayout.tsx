@@ -8,9 +8,10 @@ import { LoadingScreen } from '../../components/Spinner'
 import { AppLayout, Page } from '../../layout/AppLayout'
 import { UserMenu } from '../auth/UserMenu'
 import { ChannelSidebarSection } from '../channels/ChannelSidebarSection'
+import { MyInvitationsList } from '../invitations/MyInvitations'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
 import { rememberWorkspace } from './lastWorkspace'
-import { forgetOtherWorkspaces, useWorkspace, type Workspace } from './queries'
+import { canManageWorkspace, forgetOtherWorkspaces, useWorkspace, type Workspace } from './queries'
 import { WorkspaceRail } from './WorkspaceRail'
 
 /** Kontekstas vaikiniams maršrutams: <Outlet context={workspace} />. */
@@ -110,6 +111,14 @@ function WorkspaceSidebar({ workspace }: { workspace: Workspace }) {
             <span className="nav-item__label">Members</span>
             <span className="muted">{workspace.memberCount}</span>
           </NavLink>
+          {canManageWorkspace(workspace.myRole) && (
+            <NavLink to={`${base}/invitations`} className="nav-item">
+              <span className="nav-item__icon" aria-hidden>
+                +
+              </span>
+              <span className="nav-item__label">Invite people</span>
+            </NavLink>
+          )}
         </div>
         <ChannelSidebarSection workspace={workspace} />
         {/* A-04: pokalbių sąrašas (Artūras) */}
@@ -130,6 +139,9 @@ export function NoWorkspaces() {
         >
           Create one for your team, or ask someone to invite you.
         </EmptyState>
+        <div className="invite-section" style={{ margin: '24px auto 0' }}>
+          <MyInvitationsList hideWhenEmpty />
+        </div>
         <CreateWorkspaceDialog open={creating} onClose={() => setCreating(false)} />
       </Page>
     </Shell>

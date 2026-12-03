@@ -1,0 +1,103 @@
+.invite-section {
+  max-width: 720px;
+  margin-bottom: 28px;
+}
+
+.invite-section__title {
+  margin: 0 0 12px;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.invite-form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: start;
+  gap: 12px;
+}
+
+.invite-form > .btn {
+  margin-top: 24px;
+}
+
+.invite-link {
+  margin-top: 14px;
+  padding: 14px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  background: var(--c-accent-soft);
+}
+
+.invite-link__text {
+  margin: 0 0 10px;
+  font-size: 14px;
+}
+
+.invite-link__row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto auto;
+  gap: 8px;
+}
+
+.invite-list {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  list-style: none;
+}
+
+.invite-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 14px;
+}
+
+.invite-row + .invite-row {
+  border-top: 1px solid var(--c-border);
+}
+
+.invite-row__email {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.invite-row__meta {
+  font-size: 13px;
+}
+
+/* invite puslapis */
+.invite-card__workspace {
+  margin: 4px 0 6px;
+  font-size: 20px;
+  font-weight: 700;
+  text-align: center;
+}
+
+.invite-card__meta {
+  margin: 0 0 18px;
+  color: var(--c-text-muted);
+  font-size: 14px;
+  text-align: center;
+}
+
+.invite-card__actions {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+@media (max-width: 560px) {
+  .invite-form,
+  .invite-link__row {
+    grid-template-columns: 1fr;
+  }
+
+  .invite-form > .btn {
+    margin-top: 0;
+  }
+}

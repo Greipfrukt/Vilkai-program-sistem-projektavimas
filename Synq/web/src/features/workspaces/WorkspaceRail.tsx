@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Avatar } from '../../components/Avatar'
 import { Spinner } from '../../components/Spinner'
+import { MyInvitationsRailButton } from '../invitations/MyInvitations'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
 import { useMyWorkspaces } from './queries'
 import './workspaces.css'
@@ -30,6 +31,7 @@ export function WorkspaceRail() {
           <Avatar name={w.name} colorKey={w.id} size={40} square />
         </NavLink>
       ))}
+      <MyInvitationsRailButton />
       <button
         type="button"
         className="rail-item rail-item--add"
