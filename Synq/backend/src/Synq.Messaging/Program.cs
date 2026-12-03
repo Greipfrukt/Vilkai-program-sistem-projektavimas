@@ -31,12 +31,16 @@ builder.Services.AddScoped<MessageReader>();
 builder.Services.AddScoped<MessageSender>();
 builder.Services.AddScoped<ConversationViews>();
 
-// R-05 – WebSocket.
+// R-05 – WebSocket ir gyvas fan-out.
 var realtime = new RealtimeOptions();
 config.GetSection("Messaging:Ws").Bind(realtime);
 builder.Services.AddSingleton(realtime);
 builder.Services.AddSingleton<ConnectionRegistry>();
+builder.Services.AddSingleton<RevocationHandler>();
+builder.Services.AddSingleton<LiveEventDispatcher>();
 builder.Services.AddHostedService<HeartbeatMonitor>();
+if (RabbitMqOptions.From(config).Enabled)
+    builder.Services.AddHostedService<LiveEventFanout>();
 
 builder.Services.AddHealthChecks().AddPostgresCheck(config).AddRedisCheck().AddRabbitMqCheck();
 
