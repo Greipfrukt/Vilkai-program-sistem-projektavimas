@@ -50,34 +50,22 @@ public sealed class ProjectionConsumer(
 /// </summary>
 public sealed class ProjectionHandler(ILogger<ProjectionHandler> logger)
 {
-    public async Task HandleAsync(EventEnvelope envelope, MessagingDbContext db, CancellationToken ct)
+    public Task HandleAsync(EventEnvelope envelope, MessagingDbContext db, CancellationToken ct) => envelope.EventType switch
     {
-        switch (envelope.EventType)
-        {
-            case EventTypes.UserProfileUpdated:
-                await ApplyProfileAsync(db, envelope.PayloadAs<UserProfileUpdated>(), ct);
-                break;
-            case EventTypes.WorkspaceMemberAdded:
-            case EventTypes.WorkspaceRoleChanged:
-                await ApplyMembershipAsync(db, RequireWorkspace(envelope), envelope.PayloadAs<MembershipChanged>(), active: true, ct);
-                break;
-            case EventTypes.WorkspaceMemberRemoved:
-                await ApplyMembershipAsync(db, RequireWorkspace(envelope), envelope.PayloadAs<MembershipChanged>(), active: false, ct);
-                break;
-            case EventTypes.ChannelCreated:
-                await ApplyChannelCreatedAsync(db, RequireWorkspace(envelope), envelope.PayloadAs<ChannelCreated>(), envelope.OccurredAtUtc, ct);
-                break;
-            case EventTypes.ChannelUpdated:
-                await ApplyChannelUpdatedAsync(db, envelope.PayloadAs<ChannelUpdated>(), ct);
-                break;
-            case EventTypes.ChannelParticipantAdded:
-                await ApplyParticipantAsync(db, envelope.PayloadAs<ChannelParticipantChanged>(), added: true, envelope.OccurredAtUtc, ct);
-                break;
-            case EventTypes.ChannelParticipantRemoved:
-                await ApplyParticipantAsync(db, envelope.PayloadAs<ChannelParticipantChanged>(), added: false, envelope.OccurredAtUtc, ct);
-                break;
-        }
-    }
+        EventTypes.UserProfileUpdated => ApplyProfileAsync(db, envelope.PayloadAs<UserProfileUpdated>(), ct),
+        EventTypes.WorkspaceMemberAdded or EventTypes.WorkspaceRoleChanged =>
+            ApplyMembershipAsync(db, RequireWorkspace(envelope), envelope.PayloadAs<MembershipChanged>(), active: true, ct),
+        EventTypes.WorkspaceMemberRemoved =>
+            ApplyMembershipAsync(db, RequireWorkspace(envelope), envelope.PayloadAs<MembershipChanged>(), active: false, ct),
+        EventTypes.ChannelCreated =>
+            ApplyChannelCreatedAsync(db, RequireWorkspace(envelope), envelope.PayloadAs<ChannelCreated>(), envelope.OccurredAtUtc, ct),
+        EventTypes.ChannelUpdated => ApplyChannelUpdatedAsync(db, envelope.PayloadAs<ChannelUpdated>(), ct),
+        EventTypes.ChannelParticipantAdded =>
+            ApplyParticipantAsync(db, envelope.PayloadAs<ChannelParticipantChanged>(), added: true, envelope.OccurredAtUtc, ct),
+        EventTypes.ChannelParticipantRemoved =>
+            ApplyParticipantAsync(db, envelope.PayloadAs<ChannelParticipantChanged>(), added: false, envelope.OccurredAtUtc, ct),
+        _ => Task.CompletedTask,
+    };
 
     private static Guid RequireWorkspace(EventEnvelope envelope) =>
         envelope.WorkspaceId ?? throw new InvalidOperationException($"{envelope.EventType} {envelope.EventId} has no workspaceId.");
