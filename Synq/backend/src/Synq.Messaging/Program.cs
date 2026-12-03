@@ -50,6 +50,7 @@ app.UseSynqDefaults();
 app.UseWebSockets();
 app.MapConversationsEndpoints();
 app.MapMessagesEndpoints();
+app.MapReadCursorEndpoints();
 app.MapMessagingInternalEndpoints();
 app.MapWsEndpoint();
 
