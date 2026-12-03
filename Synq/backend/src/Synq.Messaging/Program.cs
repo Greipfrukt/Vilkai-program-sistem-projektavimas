@@ -39,6 +39,11 @@ builder.Services.AddSingleton<ConnectionRegistry>();
 builder.Services.AddSingleton<RevocationHandler>();
 builder.Services.AddSingleton<LiveEventDispatcher>();
 builder.Services.AddHostedService<HeartbeatMonitor>();
+
+// R-09 – Presence heartbeat iš WS.
+builder.Services.AddSynqInternalClient(PresenceClient.ClientName, config["Services:Presence"] ?? "http://presence:8080");
+builder.Services.AddSingleton<IPresenceClient, PresenceClient>();
+builder.Services.AddSingleton<IConnectionHooks, PresenceHooks>();
 if (RabbitMqOptions.From(config).Enabled)
     builder.Services.AddHostedService<LiveEventFanout>();
 
