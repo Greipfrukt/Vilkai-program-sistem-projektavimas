@@ -1,3 +1,4 @@
+import { useState } from 'react'
 import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import { Button } from '../../components/Button'
@@ -7,6 +8,8 @@ import { useToast } from '../../components/toastContext'
 import { Page } from '../../layout/AppLayout'
 import { useCurrentUser } from '../auth/authContext'
 import type { WorkspaceOutletContext } from '../workspaces/WorkspaceLayout'
+import { ChannelSettingsDialog } from './ChannelSettingsDialog'
+import { ParticipantsPanel } from './ParticipantsPanel'
 import { useChannel, useJoinChannel } from './queries'
 import './channels.css'
 
@@ -22,6 +25,8 @@ export function ChannelPage() {
   const me = useCurrentUser()
   const toast = useToast()
   const navigate = useNavigate()
+  const [showPeople, setShowPeople] = useState(false)
+  const [settingsOpen, setSettingsOpen] = useState(false)
 
   if (isPending) return <LoadingScreen label="Loading channel…" />
 
@@ -57,20 +62,30 @@ export function ChannelPage() {
         </>
       }
       actions={
-        canJoin ? (
+        <span style={{ display: 'flex', gap: 8 }}>
+          {canJoin && (
+            <Button
+              size="sm"
+              loading={join.isPending}
+              onClick={() => join.mutate({ channelId: channel.id, userId: me.id }, { onError: (e) => toast.error(e) })}
+            >
+              Join channel
+            </Button>
+          )}
           <Button
+            variant={showPeople ? 'secondary' : 'ghost'}
             size="sm"
-            loading={join.isPending}
-            onClick={() =>
-              join.mutate(
-                { channelId: channel.id, userId: me.id },
-                { onError: (e) => toast.error(e) },
-              )
-            }
+            aria-pressed={showPeople}
+            onClick={() => setShowPeople((v) => !v)}
           >
-            Join channel
+            People
           </Button>
-        ) : null
+          {channel.myAccess.canManage && !channel.archived && (
+            <Button variant="ghost" size="sm" onClick={() => setSettingsOpen(true)}>
+              Settings
+            </Button>
+          )}
+        </span>
       }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minHeight: '100%' }}>
@@ -83,6 +98,7 @@ export function ChannelPage() {
           </Alert>
         )}
         {canJoin && <Alert kind="info">You are previewing this channel. Join to post messages.</Alert>}
+        {showPeople && <ParticipantsPanel workspaceId={workspace.id} channel={channel} />}
 
         {/* A-04 (Artūras): <ConversationView conversationId={channel.id} canWrite={channel.myAccess.canWrite} /> */}
         <div className="channel-placeholder">
@@ -95,6 +111,15 @@ export function ChannelPage() {
           </div>
         </div>
       </div>
+      {channel.myAccess.canManage && (
+        <ChannelSettingsDialog
+          key={channel.name}
+          workspaceId={workspace.id}
+          channel={channel}
+          open={settingsOpen}
+          onClose={() => setSettingsOpen(false)}
+        />
+      )}
     </Page>
   )
 }
