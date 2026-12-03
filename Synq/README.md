@@ -33,6 +33,7 @@ Atnaujinti kiekvieno merge metu. Formos – tiksliai pagal `Synq.yaml`.
 | Nariai | `GET /workspaces/{id}/members`, `POST /workspaces/{id}/members` (kvietimo priėmimas) | P-06 |
 | Kvietimai | `POST/GET /workspaces/{id}/invitations`, `DELETE …/invitations/{id}`, `GET /invitations`, `GET /invitations/{token}` | P-06 |
 | Kanalai | `POST/GET /workspaces/{id}/channels`, `GET/PATCH /channels/{id}`, `GET/POST /channels/{id}/participants`, `DELETE …/participants/{userId}` | P-08 |
+| Žinutės | `POST/GET /conversations/{id}/messages`, `GET /messages/{id}` | R-02, R-03 |
 | Vidiniai | `POST /internal/v1/sessions/validate`, `GET /internal/v1/access`, `GET /internal/v1/workspaces/{id}/users/{userId}/channel-ids` | P-05, P-09 |
 | Dar nėra | rolių keitimas, narių šalinimas, `ownership-transfers` (P-07); gateway limitai 429/413/504 (P-04, 2 sav.) | |
 
