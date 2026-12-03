@@ -1,0 +1,110 @@
+import { parseServerFrame, type ClientFrame, type ServerFrame } from './frames'
+
+export interface WebSocketLike {
+  onmessage: ((event: MessageEvent) => void) | null
+  onclose: ((event: CloseEvent) => void) | null
+  send(data: string): void
+  close(code?: number): void
+}
+
+export type SocketStatus = 'idle' | 'connecting' | 'connected' | 'ready' | 'closed'
+
+export type RealtimeSocketOptions = {
+  url?: string
+  createSocket?: (url: string) => WebSocketLike
+  onFrame?: (frame: ServerFrame) => void
+  onStatus?: (status: SocketStatus) => void
+  onClose?: (code: number) => void
+}
+
+export function defaultSocketUrl(): string {
+  const protocol = location.protocol === 'https:' ? 'wss:' : 'ws:'
+  return `${protocol}//${location.host}/api/v1/ws`
+}
+
+export class RealtimeSocket {
+  private readonly options: RealtimeSocketOptions
+  private socket: WebSocketLike | null = null
+  private workspaceId: string | null = null
+  private status: SocketStatus = 'idle'
+
+  constructor(options: RealtimeSocketOptions = {}) {
+    this.options = options
+  }
+
+  get currentStatus(): SocketStatus {
+    return this.status
+  }
+
+  connect(): void {
+    if (this.socket) {
+      return
+    }
+    const url = this.options.url ?? defaultSocketUrl()
+    const create = this.options.createSocket ?? ((u: string) => new WebSocket(u))
+    const socket = create(url)
+    socket.onmessage = (event) => this.handleMessage(event)
+    socket.onclose = (event) => this.handleClose(socket, event.code)
+    this.socket = socket
+    this.setStatus('connecting')
+  }
+
+  selectWorkspace(workspaceId: string): void {
+    this.workspaceId = workspaceId
+    if (this.status === 'connected' || this.status === 'ready') {
+      this.setStatus('connected')
+      this.send({ type: 'workspace.select', payload: { workspaceId } })
+    }
+  }
+
+  disconnect(): void {
+    const socket = this.socket
+    if (!socket) {
+      return
+    }
+    this.socket = null
+    socket.onmessage = null
+    socket.onclose = null
+    socket.close(1000)
+    this.setStatus('closed')
+  }
+
+  private send(frame: ClientFrame): void {
+    this.socket?.send(JSON.stringify(frame))
+  }
+
+  private handleMessage(event: MessageEvent): void {
+    if (typeof event.data !== 'string') {
+      return
+    }
+    const frame = parseServerFrame(event.data)
+    if (!frame) {
+      return
+    }
+    if (frame.type === 'session.ready') {
+      this.setStatus('connected')
+      if (this.workspaceId) {
+        this.send({ type: 'workspace.select', payload: { workspaceId: this.workspaceId } })
+      }
+    } else if (frame.type === 'workspace.selected' && frame.payload.workspaceId === this.workspaceId) {
+      this.setStatus('ready')
+    }
+    this.options.onFrame?.(frame)
+  }
+
+  private handleClose(socket: WebSocketLike, code: number): void {
+    if (socket !== this.socket) {
+      return
+    }
+    this.socket = null
+    this.setStatus('closed')
+    this.options.onClose?.(code)
+  }
+
+  private setStatus(status: SocketStatus): void {
+    if (status !== this.status) {
+      this.status = status
+      this.options.onStatus?.(status)
+    }
+  }
+}
