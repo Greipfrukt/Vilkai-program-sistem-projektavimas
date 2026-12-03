@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { ServerFrame } from './frames'
 import { RealtimeSocket, type SocketStatus, type WebSocketLike } from './socket'
 
@@ -152,5 +152,74 @@ describe('RealtimeSocket', () => {
     realtime.disconnect()
     realtime.connect()
     expect(sockets).toHaveLength(2)
+  })
+})
+
+describe('RealtimeSocket heartbeat', () => {
+  const heartbeat = { type: 'heartbeat', payload: {} }
+  const heartbeats = (socket: FakeSocket) => socket.sent.filter((f) => (f as { type: string }).type === 'heartbeat')
+
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it('does not send heartbeats before session.ready', () => {
+    const { realtime, socket } = setup()
+    realtime.connect()
+    vi.advanceTimersByTime(30_000)
+    expect(heartbeats(socket())).toEqual([])
+  })
+
+  it('sends a heartbeat every 10 s after session.ready', () => {
+    const { realtime, socket } = setup()
+    realtime.connect()
+    socket().receive(sessionReady)
+    vi.advanceTimersByTime(9_999)
+    expect(heartbeats(socket())).toEqual([])
+    vi.advanceTimersByTime(1)
+    expect(heartbeats(socket())).toEqual([heartbeat])
+    vi.advanceTimersByTime(20_000)
+    expect(heartbeats(socket())).toHaveLength(3)
+  })
+
+  it('uses the interval from session.ready', () => {
+    const { realtime, socket } = setup()
+    realtime.connect()
+    socket().receive({ ...sessionReady, payload: { ...sessionReady.payload, heartbeatIntervalSec: 5 } })
+    vi.advanceTimersByTime(10_000)
+    expect(heartbeats(socket())).toHaveLength(2)
+  })
+
+  it('does not double the timer on a repeated session.ready', () => {
+    const { realtime, socket } = setup()
+    realtime.connect()
+    socket().receive(sessionReady)
+    socket().receive(sessionReady)
+    vi.advanceTimersByTime(10_000)
+    expect(heartbeats(socket())).toHaveLength(1)
+  })
+
+  it('stops after the server closes the socket', () => {
+    const { realtime, socket } = setup()
+    realtime.connect()
+    socket().receive(sessionReady)
+    socket().serverClose(4008)
+    vi.advanceTimersByTime(30_000)
+    expect(heartbeats(socket())).toEqual([])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('stops after disconnect', () => {
+    const { realtime, socket } = setup()
+    realtime.connect()
+    socket().receive(sessionReady)
+    realtime.disconnect()
+    vi.advanceTimersByTime(30_000)
+    expect(heartbeats(socket())).toEqual([])
+    expect(vi.getTimerCount()).toBe(0)
   })
 })

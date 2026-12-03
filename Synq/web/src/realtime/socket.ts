@@ -27,6 +27,7 @@ export class RealtimeSocket {
   private socket: WebSocketLike | null = null
   private workspaceId: string | null = null
   private status: SocketStatus = 'idle'
+  private heartbeatTimer: ReturnType<typeof setInterval> | null = null
 
   constructor(options: RealtimeSocketOptions = {}) {
     this.options = options
@@ -63,6 +64,7 @@ export class RealtimeSocket {
       return
     }
     this.socket = null
+    this.stopHeartbeat()
     socket.onmessage = null
     socket.onclose = null
     socket.close(1000)
@@ -83,6 +85,7 @@ export class RealtimeSocket {
     }
     if (frame.type === 'session.ready') {
       this.setStatus('connected')
+      this.startHeartbeat(frame.payload.heartbeatIntervalSec * 1000)
       if (this.workspaceId) {
         this.send({ type: 'workspace.select', payload: { workspaceId: this.workspaceId } })
       }
@@ -97,8 +100,21 @@ export class RealtimeSocket {
       return
     }
     this.socket = null
+    this.stopHeartbeat()
     this.setStatus('closed')
     this.options.onClose?.(code)
+  }
+
+  private startHeartbeat(intervalMs: number): void {
+    this.stopHeartbeat()
+    this.heartbeatTimer = setInterval(() => this.send({ type: 'heartbeat', payload: {} }), intervalMs)
+  }
+
+  private stopHeartbeat(): void {
+    if (this.heartbeatTimer !== null) {
+      clearInterval(this.heartbeatTimer)
+      this.heartbeatTimer = null
+    }
   }
 
   private setStatus(status: SocketStatus): void {
