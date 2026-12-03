@@ -43,8 +43,10 @@ function setup() {
   const frames: ServerFrame[] = []
   const statuses: SocketStatus[] = []
   const closes: number[] = []
+  const actions: string[] = []
   const realtime = new RealtimeSocket({
     url: 'ws://test/api/v1/ws',
+    random: () => 0.5,
     createSocket: (url) => {
       const socket = new FakeSocket(url)
       sockets.push(socket)
@@ -52,9 +54,12 @@ function setup() {
     },
     onFrame: (frame) => frames.push(frame),
     onStatus: (status) => statuses.push(status),
-    onClose: (code) => closes.push(code),
+    onClose: (code, action) => {
+      closes.push(code)
+      actions.push(action.kind)
+    },
   })
-  return { realtime, sockets, frames, statuses, closes, socket: () => sockets[sockets.length - 1] }
+  return { realtime, sockets, frames, statuses, closes, actions, socket: () => sockets[sockets.length - 1] }
 }
 
 describe('RealtimeSocket', () => {
@@ -207,7 +212,7 @@ describe('RealtimeSocket heartbeat', () => {
     const { realtime, socket } = setup()
     realtime.connect()
     socket().receive(sessionReady)
-    socket().serverClose(4008)
+    socket().serverClose(1000)
     vi.advanceTimersByTime(30_000)
     expect(heartbeats(socket())).toEqual([])
     expect(vi.getTimerCount()).toBe(0)
@@ -221,5 +226,134 @@ describe('RealtimeSocket heartbeat', () => {
     vi.advanceTimersByTime(30_000)
     expect(heartbeats(socket())).toEqual([])
     expect(vi.getTimerCount()).toBe(0)
+  })
+})
+
+describe('RealtimeSocket reconnect', () => {
+  beforeEach(() => {
+    vi.useFakeTimers()
+  })
+
+  afterEach(() => {
+    vi.useRealTimers()
+  })
+
+  it.each([1000, 4001])('does not reconnect after code %i', (code) => {
+    const { realtime, socket, sockets } = setup()
+    realtime.connect()
+    socket().serverClose(code)
+    vi.advanceTimersByTime(60_000)
+    expect(sockets).toHaveLength(1)
+    expect(realtime.currentStatus).toBe('closed')
+  })
+
+  it('tells the caller what the close means', () => {
+    const { realtime, socket, actions } = setup()
+    realtime.connect()
+    socket().serverClose(4001)
+    expect(actions).toEqual(['sign-in'])
+  })
+
+  it.each([1001, 1012])('reconnects immediately after code %i', (code) => {
+    const { realtime, socket, sockets } = setup()
+    realtime.connect()
+    socket().receive(sessionReady)
+    socket().serverClose(code)
+    expect(realtime.currentStatus).toBe('reconnecting')
+    vi.advanceTimersByTime(0)
+    expect(sockets).toHaveLength(2)
+    expect(realtime.currentStatus).toBe('connecting')
+  })
+
+  it('falls back to backoff when an immediate reconnect keeps failing', () => {
+    const { realtime, socket, sockets } = setup()
+    realtime.connect()
+    socket().serverClose(1012)
+    vi.advanceTimersByTime(0)
+    socket().serverClose(1012)
+    vi.advanceTimersByTime(999)
+    expect(sockets).toHaveLength(2)
+    vi.advanceTimersByTime(1)
+    expect(sockets).toHaveLength(3)
+  })
+
+  it('waits 10 s after a rate limit close', () => {
+    const { realtime, socket, sockets } = setup()
+    realtime.connect()
+    socket().serverClose(4029)
+    vi.advanceTimersByTime(9_999)
+    expect(sockets).toHaveLength(1)
+    vi.advanceTimersByTime(1)
+    expect(sockets).toHaveLength(2)
+  })
+
+  it('backs off 0.5, 1, 2, 4, 8, 8 s while the server stays down', () => {
+    const { realtime, socket, sockets } = setup()
+    realtime.connect()
+    for (const [i, delay] of [500, 1000, 2000, 4000, 8000, 8000].entries()) {
+      socket().serverClose(1006)
+      vi.advanceTimersByTime(delay - 1)
+      expect(sockets).toHaveLength(i + 1)
+      vi.advanceTimersByTime(1)
+      expect(sockets).toHaveLength(i + 2)
+    }
+  })
+
+  it('starts backoff from 0.5 s again after a successful session', () => {
+    const { realtime, socket, sockets } = setup()
+    realtime.connect()
+    socket().serverClose(1006)
+    vi.advanceTimersByTime(500)
+    socket().serverClose(1006)
+    vi.advanceTimersByTime(1000)
+    socket().receive(sessionReady)
+    socket().serverClose(4008)
+    vi.advanceTimersByTime(500)
+    expect(sockets).toHaveLength(4)
+  })
+
+  it('selects the same workspace again after reconnecting', () => {
+    const { realtime, socket } = setup()
+    realtime.selectWorkspace(WS)
+    realtime.connect()
+    socket().receive(sessionReady)
+    socket().serverClose(1012)
+    vi.advanceTimersByTime(0)
+    socket().receive(sessionReady)
+    expect(socket().sent).toEqual([{ type: 'workspace.select', payload: { workspaceId: WS } }])
+  })
+
+  it('forgets the workspace and reconnects after access is revoked', () => {
+    const { realtime, socket, sockets, actions } = setup()
+    realtime.selectWorkspace(WS)
+    realtime.connect()
+    socket().receive(sessionReady)
+    socket().serverClose(4003)
+    expect(actions).toEqual(['select-workspace'])
+    vi.advanceTimersByTime(0)
+    expect(sockets).toHaveLength(2)
+    socket().receive(sessionReady)
+    expect(socket().sent).toEqual([])
+  })
+
+  it('cancels a pending reconnect on disconnect', () => {
+    const { realtime, socket, sockets } = setup()
+    realtime.connect()
+    socket().serverClose(1006)
+    realtime.disconnect()
+    vi.advanceTimersByTime(60_000)
+    expect(sockets).toHaveLength(1)
+    expect(realtime.currentStatus).toBe('closed')
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('connects at once when connect is called during a pending reconnect', () => {
+    const { realtime, socket, sockets } = setup()
+    realtime.connect()
+    socket().serverClose(1006)
+    realtime.connect()
+    expect(sockets).toHaveLength(2)
+    vi.advanceTimersByTime(60_000)
+    expect(sockets).toHaveLength(2)
   })
 })
