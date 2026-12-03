@@ -9,6 +9,7 @@ using Synq.Messaging.Clients;
 using Synq.Messaging.Consumers;
 using Synq.Messaging.Data;
 using Synq.Messaging.Domain;
+using Synq.Messaging.Realtime;
 
 // R-01–R-08 – Messaging Service (FR-011–019, 021), 2 instancijos.
 var builder = WebApplication.CreateBuilder(args);
@@ -30,14 +31,23 @@ builder.Services.AddScoped<MessageReader>();
 builder.Services.AddScoped<MessageSender>();
 builder.Services.AddScoped<ConversationViews>();
 
+// R-05 – WebSocket.
+var realtime = new RealtimeOptions();
+config.GetSection("Messaging:Ws").Bind(realtime);
+builder.Services.AddSingleton(realtime);
+builder.Services.AddSingleton<ConnectionRegistry>();
+builder.Services.AddHostedService<HeartbeatMonitor>();
+
 builder.Services.AddHealthChecks().AddPostgresCheck(config).AddRedisCheck().AddRabbitMqCheck();
 
 var app = builder.Build();
 
 app.UseSynqDefaults();
+app.UseWebSockets();
 app.MapConversationsEndpoints();
 app.MapMessagesEndpoints();
 app.MapMessagingInternalEndpoints();
+app.MapWsEndpoint();
 
 await app.MigrateDatabaseAsync<MessagingDbContext>();
 app.Run();
