@@ -48,13 +48,14 @@ public sealed class WorkspaceMembersClient(IHttpClientFactory clients, ILogger<W
 
             using (response)
             {
-                switch (response.StatusCode)
-                {
-                    case HttpStatusCode.Forbidden: throw ApiException.Forbidden();
-                    case HttpStatusCode.NotFound: throw ApiException.NotFound();
-                    case HttpStatusCode.OK: break;
-                    default: throw ApiException.DependencyUnavailable();
-                }
+                if (response.StatusCode switch
+                    {
+                        HttpStatusCode.OK => null,
+                        HttpStatusCode.Forbidden => ApiException.Forbidden(),
+                        HttpStatusCode.NotFound => ApiException.NotFound(),
+                        _ => ApiException.DependencyUnavailable(),
+                    } is { } error)
+                    throw error;
                 var page = await response.Content.ReadFromJsonAsync<MemberPage>(SynqJson.Options, ct)
                     ?? throw ApiException.DependencyUnavailable();
                 result.AddRange(page.Items.Select(i => i.GetProperty("userId").GetGuid()));
