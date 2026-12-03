@@ -56,7 +56,8 @@ export function LoginPage() {
         <TextField
           label="Email"
           type="email"
-          autoComplete="email"
+          name="email"
+          autoComplete="username"
           maxLength={LIMITS.emailMax}
           value={email}
           onChange={(e) => setEmail(e.target.value)}
@@ -66,6 +67,7 @@ export function LoginPage() {
         <TextField
           label="Password"
           type="password"
+          name="password"
           autoComplete="current-password"
           maxLength={LIMITS.passwordMax}
           value={password}
