@@ -40,46 +40,21 @@ public sealed class LiveEventDispatcher(
 
         try
         {
-            switch (envelope.EventType)
+            await (envelope.EventType switch
             {
-                case EventTypes.MessageCreated:
-                    await MessageCreatedAsync(envelope);
-                    break;
-                case EventTypes.MessageUpdated:
-                    var updated = envelope.PayloadAs<MessageUpdated>();
-                    await PushMessagePerViewerAsync(envelope.WorkspaceId, updated.ConversationId, updated.MessageId, FrameTypes.MessageUpdated);
-                    break;
-                case EventTypes.MessageDeleted:
-                    var deleted = envelope.PayloadAs<MessageDeleted>();
-                    await BroadcastAsync(registry.SubscribedTo(deleted.ConversationId, envelope.WorkspaceId), FrameTypes.MessageDeleted,
-                        new WsMessageDeleted(deleted.ConversationId, deleted.MessageId, deleted.Seq, deleted.DeletedBy));
-                    break;
-                case EventTypes.ReactionChanged:
-                    await ReactionChangedAsync(envelope.WorkspaceId, envelope.PayloadAs<ReactionChanged>());
-                    break;
-                case EventTypes.ReadCursorUpdated:
-                    await ReadCursorUpdatedAsync(envelope.WorkspaceId, envelope.PayloadAs<ReadCursorUpdated>());
-                    break;
-                case EventTypes.ConversationCreated:
-                    await ConversationCreatedAsync(envelope.WorkspaceId, envelope.PayloadAs<ConversationCreated>());
-                    break;
-                case EventTypes.ChannelUpdated:
-                    var channel = envelope.PayloadAs<ChannelUpdated>();
-                    await BroadcastAsync(registry.SubscribedTo(channel.ChannelId, envelope.WorkspaceId), FrameTypes.ChannelUpdated,
-                        new WsChannelUpdated(channel.ChannelId, channel.Name, channel.Archived));
-                    break;
-                case EventTypes.PresenceChanged:
-                    var presence = envelope.PayloadAs<PresenceChanged>();
-                    await BroadcastAsync(registry.InWorkspaces(presence.WorkspaceIds), FrameTypes.PresenceChanged,
-                        new PresenceDto(presence.UserId, presence.Status, presence.LastSeenAtUtc));
-                    break;
-                case EventTypes.WorkspaceMemberRemoved when envelope.WorkspaceId is { } workspaceId:
-                    await revocation.WorkspaceMemberRemovedAsync(workspaceId, envelope.PayloadAs<MembershipChanged>());
-                    break;
-                case EventTypes.ChannelParticipantRemoved:
-                    await revocation.ChannelParticipantRemovedAsync(envelope.PayloadAs<ChannelParticipantChanged>());
-                    break;
-            }
+                EventTypes.MessageCreated => MessageCreatedAsync(envelope),
+                EventTypes.MessageUpdated => MessageUpdatedAsync(envelope.WorkspaceId, envelope.PayloadAs<MessageUpdated>()),
+                EventTypes.MessageDeleted => MessageDeletedAsync(envelope.WorkspaceId, envelope.PayloadAs<MessageDeleted>()),
+                EventTypes.ReactionChanged => ReactionChangedAsync(envelope.WorkspaceId, envelope.PayloadAs<ReactionChanged>()),
+                EventTypes.ReadCursorUpdated => ReadCursorUpdatedAsync(envelope.WorkspaceId, envelope.PayloadAs<ReadCursorUpdated>()),
+                EventTypes.ConversationCreated => ConversationCreatedAsync(envelope.WorkspaceId, envelope.PayloadAs<ConversationCreated>()),
+                EventTypes.ChannelUpdated => ChannelUpdatedAsync(envelope.WorkspaceId, envelope.PayloadAs<ChannelUpdated>()),
+                EventTypes.PresenceChanged => PresenceChangedAsync(envelope.PayloadAs<PresenceChanged>()),
+                EventTypes.WorkspaceMemberRemoved when envelope.WorkspaceId is { } workspaceId =>
+                    revocation.WorkspaceMemberRemovedAsync(workspaceId, envelope.PayloadAs<MembershipChanged>()),
+                EventTypes.ChannelParticipantRemoved => revocation.ChannelParticipantRemovedAsync(envelope.PayloadAs<ChannelParticipantChanged>()),
+                _ => Task.CompletedTask,
+            });
         }
         catch (Exception ex)
         {
@@ -87,6 +62,21 @@ public sealed class LiveEventDispatcher(
             logger.LogWarning(ex, "Live dispatch of {EventType} {EventId} failed", envelope.EventType, envelope.EventId);
         }
     }
+
+    private Task MessageUpdatedAsync(Guid? workspaceId, MessageUpdated updated) =>
+        PushMessagePerViewerAsync(workspaceId, updated.ConversationId, updated.MessageId, FrameTypes.MessageUpdated);
+
+    private Task MessageDeletedAsync(Guid? workspaceId, MessageDeleted deleted) =>
+        BroadcastAsync(registry.SubscribedTo(deleted.ConversationId, workspaceId), FrameTypes.MessageDeleted,
+            new WsMessageDeleted(deleted.ConversationId, deleted.MessageId, deleted.Seq, deleted.DeletedBy));
+
+    private Task ChannelUpdatedAsync(Guid? workspaceId, ChannelUpdated channel) =>
+        BroadcastAsync(registry.SubscribedTo(channel.ChannelId, workspaceId), FrameTypes.ChannelUpdated,
+            new WsChannelUpdated(channel.ChannelId, channel.Name, channel.Archived));
+
+    private Task PresenceChangedAsync(PresenceChanged presence) =>
+        BroadcastAsync(registry.InWorkspaces(presence.WorkspaceIds), FrameTypes.PresenceChanged,
+            new PresenceDto(presence.UserId, presence.Status, presence.LastSeenAtUtc));
 
     private bool MarkSeen(Guid eventId)
     {

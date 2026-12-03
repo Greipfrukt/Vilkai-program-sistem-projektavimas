@@ -141,25 +141,20 @@ public static class WsEndpoint
         }
     }
 
-    private static async Task HandleFrameAsync(WsConnection connection, WsFrame frame, IServiceProvider services, TimeProvider time, CancellationToken ct)
-    {
-        switch (frame.Type)
+    private static Task HandleFrameAsync(WsConnection connection, WsFrame frame, IServiceProvider services, TimeProvider time, CancellationToken ct) =>
+        frame.Type switch
         {
-            case FrameTypes.Heartbeat:
-                connection.TouchHeartbeat();
-                await connection.SendAsync(FrameTypes.HeartbeatAck, new WsHeartbeatAck(time.UtcNowMs()));
-                foreach (var hook in services.GetServices<IConnectionHooks>())
-                    await hook.OnHeartbeatAsync(connection);
-                break;
+            FrameTypes.Heartbeat => HeartbeatAsync(connection, services, time),
+            FrameTypes.WorkspaceSelect => SelectWorkspaceAsync(connection, frame, services, ct),
+            _ => connection.SendAsync(FrameTypes.Error, new WsError(ErrorCodes.BadRequest, $"Unknown frame type '{frame.Type}'.", frame.Id)),
+        };
 
-            case FrameTypes.WorkspaceSelect:
-                await SelectWorkspaceAsync(connection, frame, services, ct);
-                break;
-
-            default:
-                await connection.SendAsync(FrameTypes.Error, new WsError(ErrorCodes.BadRequest, $"Unknown frame type '{frame.Type}'.", frame.Id));
-                break;
-        }
+    private static async Task HeartbeatAsync(WsConnection connection, IServiceProvider services, TimeProvider time)
+    {
+        connection.TouchHeartbeat();
+        await connection.SendAsync(FrameTypes.HeartbeatAck, new WsHeartbeatAck(time.UtcNowMs()));
+        foreach (var hook in services.GetServices<IConnectionHooks>())
+            await hook.OnHeartbeatAsync(connection);
     }
 
     private static async Task SelectWorkspaceAsync(WsConnection connection, WsFrame frame, IServiceProvider services, CancellationToken ct)
