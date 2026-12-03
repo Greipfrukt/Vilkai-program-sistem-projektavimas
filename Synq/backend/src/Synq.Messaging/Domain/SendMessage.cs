@@ -72,6 +72,9 @@ public sealed class MessageSender(
             .ToListAsync(ct)).Single();
 
         var now = time.UtcNowMs();
+        if (command.ParentMessageId is { } parentId)
+            await AttachToThreadAsync(conversationId, parentId, now, ct);
+
         var message = new Message
         {
             Id = Guid.CreateVersion7(),
@@ -116,6 +119,24 @@ public sealed class MessageSender(
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return message;
+    }
+
+    /// <summary>
+    /// R-07: atsakymas gijoje – tėvinė žinutė turi būti to paties pokalbio, viršutinio lygio ir neištrinta, kitaip 422.
+    /// Tėvo eilutė užrakinama, todėl replyCount/lastReplyAtUtc atnaujinami toje pačioje transakcijoje be lenktynių
+    /// su trynimu.
+    /// </summary>
+    private async Task AttachToThreadAsync(Guid conversationId, Guid parentId, DateTime now, CancellationToken ct)
+    {
+        var parent = (await db.Messages
+            .FromSql($"SELECT * FROM messaging.messages WHERE id = {parentId} FOR UPDATE")
+            .ToListAsync(ct)).SingleOrDefault();
+        if (parent is null || parent.ConversationId != conversationId || parent.ParentMessageId is not null || parent.Deleted)
+            throw ApiException.Validation("parentMessageId", FieldErrorCodes.NotAllowed,
+                "Must be a top-level, not deleted message in the same conversation.");
+
+        parent.ReplyCount++;
+        parent.LastReplyAtUtc = now;
     }
 
     private async Task<SendResult?> FindReplayAsync(Guid conversationId, Guid clientRequestId, Guid senderId, CancellationToken ct)

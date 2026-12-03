@@ -8,7 +8,7 @@ using Synq.Messaging.Domain;
 namespace Synq.Messaging.Api;
 
 /// <summary>
-/// Siuntimas (R-02), istorija ir viena žinutė (R-03), redagavimas ir trynimas (R-06).
+/// Siuntimas (R-02), istorija ir viena žinutė (R-03), redagavimas ir trynimas (R-06), gijos atsakymai (R-07).
 /// </summary>
 public static class MessagesEndpoints
 {
@@ -26,6 +26,37 @@ public static class MessagesEndpoints
         message.MapGet("", Get);
         message.MapPatch("", Edit);
         message.MapDelete("", Delete);
+        message.MapGet("/replies", Replies);
+    }
+
+    /// <summary>GET /messages/{id}/replies?afterSeq&amp;limit – gijos atsakymai didėjančia seq tvarka (ir tombstone'ai).</summary>
+    private static async Task<IResult> Replies(
+        Guid messageId, long? afterSeq, int? limit, HttpContext http,
+        ConversationGuard guard, MessagingDbContext db, MessageReader reader, CancellationToken ct)
+    {
+        var me = http.RequireUserId();
+
+        if (afterSeq is < 0)
+            throw ApiException.BadRequest("afterSeq must be 0 or greater.");
+        var take = limit ?? DefaultLimit;
+        if (take is < 1 or > MaxLimit)
+            throw ApiException.BadRequest($"limit must be between 1 and {MaxLimit}.");
+
+        var parent = await db.Messages.AsNoTracking().FirstOrDefaultAsync(m => m.Id == messageId, ct)
+            ?? throw ApiException.NotFound();
+        await guard.RequireAsync(parent.ConversationId, me, ConversationAccessLevel.Read, ct);
+
+        var after = afterSeq ?? 0;
+        var page = await db.Messages.AsNoTracking()
+            .Where(m => m.ConversationId == parent.ConversationId && m.ParentMessageId == messageId && m.Seq > after)
+            .OrderBy(m => m.Seq)
+            .Take(take + 1)
+            .ToListAsync(ct);
+
+        var hasMore = page.Count > take;
+        if (hasMore)
+            page.RemoveAt(page.Count - 1);
+        return Results.Ok(new MessageSliceDto(await reader.ToModelsAsync(page, me, ct), hasMore));
     }
 
     public const int MaxReasonLength = 200;
@@ -72,8 +103,6 @@ public static class MessagesEndpoints
         var text = v.Text("text", request.Text, min: 1, max: MaxTextLength);
         if (request.AttachmentIds is { Count: > 0 })
             v.Add("attachmentIds", FieldErrorCodes.NotAllowed, "Attachments are not supported.");
-        if (request.ParentMessageId is not null)
-            v.Add("parentMessageId", FieldErrorCodes.NotAllowed, "Thread replies are not supported yet.");
         v.ThrowIfInvalid();
 
         var conversation = await guard.RequireAsync(conversationId, me, ConversationAccessLevel.Write, ct);
