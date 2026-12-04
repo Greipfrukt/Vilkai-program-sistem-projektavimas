@@ -1,18 +1,44 @@
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Synq.Common;
+using Synq.Common.Caching;
+using Synq.Common.Data;
 using Synq.Common.Events;
 using Synq.Common.Health;
+using Synq.Common.Http;
+using Synq.Messaging.Api;
+using Synq.Messaging.Clients;
+using Synq.Messaging.Consumers;
+using Synq.Messaging.Data;
+using Synq.Messaging.Domain;
 
-// R-01–R-08 – Messaging Service (FR-011–019, 021), 2 instancijos
-// Bendra biblioteka (P-02/P-03): AddSynqDbContext + AddOutboxRelay, DurableConsumer, LiveQueue – žr. Synq.Workspace/Program.cs pavyzdį.
+// R-01–R-08 – Messaging Service (FR-011–019, 021), 2 instancijos.
 var builder = WebApplication.CreateBuilder(args);
 var config = builder.Configuration;
 
 builder.AddSynqDefaults("messaging");
+builder.Services.AddSynqDbContext<MessagingDbContext>(config, MessagingDbContext.Schema);
+builder.Services.AddSynqRedis(config);
 builder.Services.AddSynqRabbitMq(config, $"messaging:{config["Messaging:InstanceId"] ?? "local"}");
-builder.Services.AddHealthChecks().AddPostgresCheck(config).AddRabbitMqCheck();
+builder.Services.AddOutboxRelay<MessagingDbContext>(config);
+builder.Services.AddEventConsumer<ProjectionConsumer>(config);
+builder.Services.AddSingleton<ProjectionHandler>();
+
+builder.Services.AddSynqInternalClient(WorkspaceAccessClient.ClientName, config["Services:Workspace"] ?? "http://workspace:8080");
+builder.Services.AddSingleton<IWorkspaceAccess, WorkspaceAccessClient>();
+builder.Services.AddSingleton<ISendRateLimiter, RedisSendRateLimiter>();
+builder.Services.AddScoped<ConversationGuard>();
+builder.Services.AddScoped<MessageReader>();
+builder.Services.AddScoped<MessageSender>();
+
+// Redis čia tik siuntimo limitui, kuris be jo leidžia siųsti - jo gedimas neturi išjungti abiejų instancijų gateway'uje.
+builder.Services.AddHealthChecks().AddPostgresCheck(config).AddRedisCheck(HealthStatus.Degraded).AddRabbitMqCheck();
 
 var app = builder.Build();
 
 app.UseSynqDefaults();
+app.MapMessagesEndpoints();
 
+await app.MigrateDatabaseAsync<MessagingDbContext>();
 app.Run();
+
+public partial class Program;
