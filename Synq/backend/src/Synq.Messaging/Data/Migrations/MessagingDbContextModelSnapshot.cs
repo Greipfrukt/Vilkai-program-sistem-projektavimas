@@ -149,6 +149,7 @@ namespace Synq.Messaging.Data.Migrations
                         .HasColumnName("user_id");
 
                     b.Property<long>("Version")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("version");
 
@@ -170,6 +171,7 @@ namespace Synq.Messaging.Data.Migrations
                         .HasColumnName("archived");
 
                     b.Property<long>("ChannelVersion")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("channel_version");
 
@@ -408,6 +410,7 @@ namespace Synq.Messaging.Data.Migrations
                         .HasColumnName("display_name");
 
                     b.Property<int>("ProfileVersion")
+                        .IsConcurrencyToken()
                         .HasColumnType("integer")
                         .HasColumnName("profile_version");
 
@@ -432,6 +435,7 @@ namespace Synq.Messaging.Data.Migrations
                         .HasColumnName("active");
 
                     b.Property<long>("MembershipVersion")
+                        .IsConcurrencyToken()
                         .HasColumnType("bigint")
                         .HasColumnName("membership_version");
 
