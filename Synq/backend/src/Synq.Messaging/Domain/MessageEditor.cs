@@ -13,7 +13,7 @@ namespace Synq.Messaging.Domain;
 
 /// <summary>
 /// Žinutės redagavimas ir trynimas (R-06, FR-016, FR-019).
-/// Abu veiksmai užrakina žinutės eilutę (<c>SELECT … FOR UPDATE</c>), todėl lygiagretūs redagavimai su ta pačia
+/// Abu veiksmai užrakina žinutės eilutę (EF ExecuteUpdate, žr. <see cref="MessageLock"/>), todėl lygiagretūs redagavimai su ta pačia
 /// <c>expectedEditVersion</c> baigiasi vienu 200 ir vienu 409, o dvigubas trynimas – 204 ir 404.
 /// </summary>
 public sealed class MessageEditor(
@@ -38,7 +38,7 @@ public sealed class MessageEditor(
         var mentions = await mentionResolver.ResolveAsync(conversation.WorkspaceId, text, ct);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var message = await LockAsync(messageId, ct);
+        var message = await db.LockMessageAsync(messageId, ct);
         if (message.Deleted)
             throw ApiException.NotFound();
         if (message.EditVersion != expectedEditVersion)
@@ -96,7 +96,7 @@ public sealed class MessageEditor(
         }
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var message = await LockAsync(messageId, ct);
+        var message = await db.LockMessageAsync(messageId, ct);
         if (message.Deleted)
             throw ApiException.NotFound();
 
@@ -138,10 +138,4 @@ public sealed class MessageEditor(
             throw ApiException.NotFound();
         return message;
     }
-
-    /// <summary>ToListAsync, ne SingleAsync – kad EF nevyniotų FOR UPDATE užklausos į subquery.</summary>
-    private async Task<Message> LockAsync(Guid messageId, CancellationToken ct) =>
-        (await db.Messages
-            .FromSql($"SELECT * FROM messaging.messages WHERE id = {messageId} FOR UPDATE")
-            .ToListAsync(ct)).Single();
 }
