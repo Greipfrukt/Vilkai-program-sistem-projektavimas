@@ -22,11 +22,11 @@ public sealed record SendResult(MessageModel Message, bool Created);
 /// <list type="number">
 /// <item>pakartotas (conversationId, clientRequestId) → originali žinutė, be naujo įvykio ir be limito skaičiavimo;</item>
 /// <item>limitas 20 / 10 s vartotojui → 429 + Retry-After;</item>
-/// <item>viena transakcija: pokalbio last_seq + 1 (UPDATE per EF ExecuteUpdate) → žinutė + paminėjimai +
+/// <item>viena transakcija: pokalbio last_seq + 1 (UPDATE per EF ExecuteUpdate) -> žinutė + paminėjimai +
 /// outbox <c>message.created</c>; atsakymas grąžinamas tik po commit.</item>
 /// </list>
 /// UPDATE laiko pokalbio eilutės užraktą iki commit, todėl siuntimai tame pačiame pokalbyje vyksta po vieną (net per
-/// dvi instancijas), o seq nuoseklūs ir be tarpų; unikalūs indeksai – paskutinė apsauga.
+/// dvi instancijas), o seq nuoseklūs ir be tarpų; unikalūs indeksai - paskutinė apsauga.
 /// </summary>
 public sealed class MessageSender(
     MessagingDbContext db,
