@@ -22,11 +22,11 @@ public sealed record SendResult(MessageModel Message, bool Created);
 /// <list type="number">
 /// <item>pakartotas (conversationId, clientRequestId) → originali žinutė, be naujo įvykio ir be limito skaičiavimo;</item>
 /// <item>limitas 20 / 10 s vartotojui → 429 + Retry-After;</item>
-/// <item>viena transakcija: <c>SELECT … FOR UPDATE</c> pokalbio eilutei → last_seq + 1 → žinutė + paminėjimai +
+/// <item>viena transakcija: pokalbio last_seq + 1 (UPDATE per EF ExecuteUpdate) → žinutė + paminėjimai +
 /// outbox <c>message.created</c>; atsakymas grąžinamas tik po commit.</item>
 /// </list>
-/// Užraktas serializuoja siuntimus tame pačiame pokalbyje (net per dvi instancijas), todėl seq nuoseklūs ir be tarpų;
-/// unikalūs indeksai – paskutinė apsauga.
+/// UPDATE laiko pokalbio eilutės užraktą iki commit, todėl siuntimai tame pačiame pokalbyje vyksta po vieną (net per
+/// dvi instancijas), o seq nuoseklūs ir be tarpų; unikalūs indeksai – paskutinė apsauga.
 /// </summary>
 public sealed class MessageSender(
     MessagingDbContext db,
@@ -72,17 +72,20 @@ public sealed class MessageSender(
     {
         await using var tx = await db.Database.BeginTransactionAsync(ct);
 
-        // ToListAsync, ne SingleAsync – kad EF nevyniotų FOR UPDATE užklausos į subquery.
-        var conversation = (await db.Conversations
-            .FromSql($"SELECT * FROM messaging.conversations WHERE id = {conversationId} FOR UPDATE")
-            .ToListAsync(ct)).Single();
-
+        // Pirmiausia padidinam last_seq: UPDATE užrakina pokalbio eilutę iki commit, o po jo skaitom jau savo reikšmę.
         var now = time.UtcNowMs();
+        await db.Conversations
+            .Where(c => c.Id == conversationId)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(c => c.LastSeq, c => c.LastSeq + 1)
+                .SetProperty(c => c.LastMessageAtUtc, now), ct);
+        var conversation = await db.Conversations.AsNoTracking().SingleAsync(c => c.Id == conversationId, ct);
+
         var message = new Message
         {
             Id = Guid.CreateVersion7(),
             ConversationId = conversationId,
-            Seq = conversation.LastSeq + 1,
+            Seq = conversation.LastSeq,
             ClientRequestId = command.ClientRequestId,
             Kind = MessageKind.User,
             SenderId = senderId,
@@ -93,8 +96,6 @@ public sealed class MessageSender(
         };
         db.Messages.Add(message);
 
-        conversation.LastSeq = message.Seq;
-        conversation.LastMessageAtUtc = now;
 
         var participantIds = await db.Participants
             .Where(p => p.ConversationId == conversationId && !p.ViaRole)

@@ -6,7 +6,9 @@ using Synq.Common.Events.Outbox;
 using Synq.Common.Events.Payloads;
 using Synq.Common.Http;
 using Synq.Common.Time;
+using Npgsql;
 using Synq.Messaging.Data;
+using Synq.Messaging.Data.Entities;
 using Synq.Messaging.Domain;
 using Synq.Messaging.Realtime;
 
@@ -39,29 +41,20 @@ public static class ReadCursorEndpoints
         if (requested > conversation.LastSeq)
             throw ApiException.Validation("lastReadSeq", FieldErrorCodes.OutOfRange, $"Must not exceed latestSeq ({conversation.LastSeq}).");
 
-        await using var tx = await db.Database.BeginTransactionAsync(ct);
-        var changed = await db.Participants
-            .Where(p => p.ConversationId == conversationId && p.UserId == me && p.LastReadSeq < requested)
-            .ExecuteUpdateAsync(s => s.SetProperty(p => p.LastReadSeq, requested), ct) > 0;
-
-        if (!changed && conversation.Type == ConversationType.Channel)
+        // Dvi lygiagrečios užklausos gali kartu kurti via_role eilutę: pralaimėjusi gauna unikalumo klaidą,
+        // o kartojant eilutė jau yra ir atnaujinama įprastai (didesnis žymeklis neprarandamas).
+        for (var attempt = 1; ; attempt++)
         {
-            // Skaitau kanalą be dalyvio eilutės – sukuriame via_role eilutę (lygiagretus kūrimas → DO NOTHING).
-            var inserted = await db.Database.ExecuteSqlAsync($"""
-                INSERT INTO messaging.conversation_participants (conversation_id, user_id, last_read_seq, via_role, joined_at_utc)
-                VALUES ({conversationId}, {me}, {requested}, TRUE, {time.UtcNowMs()})
-                ON CONFLICT (conversation_id, user_id) DO NOTHING
-                """, ct);
-            changed = inserted > 0 && requested > 0;
+            try
+            {
+                await SaveAsync(db, outbox, time, conversation, me, requested, ct);
+                break;
+            }
+            catch (DbUpdateException ex) when (attempt < 3 && ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                db.ChangeTracker.Clear();
+            }
         }
-
-        if (changed)
-        {
-            outbox.Enqueue(db, EventTypes.ReadCursorUpdated, conversationId, conversation.WorkspaceId,
-                new ReadCursorUpdated(me, conversationId, requested));
-            await db.SaveChangesAsync(ct);
-        }
-        await tx.CommitAsync(ct);
 
         var stored = await db.Participants.AsNoTracking()
             .Where(p => p.ConversationId == conversationId && p.UserId == me)
@@ -69,5 +62,36 @@ public static class ReadCursorEndpoints
             .FirstOrDefaultAsync(ct) ?? 0;
         var counts = await Unread.CountAsync(db, me, new Dictionary<Guid, long> { [conversationId] = stored }, ct);
         return Results.Ok(new ReadStateDto(conversationId, stored, conversation.LastSeq, counts[conversationId].UnreadCount));
+    }
+
+    private static async Task SaveAsync(
+        MessagingDbContext db, OutboxWriter outbox, TimeProvider time, Conversation conversation, Guid me, long requested,
+        CancellationToken ct)
+    {
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        var changed = await db.Participants
+            .Where(p => p.ConversationId == conversation.Id && p.UserId == me && p.LastReadSeq < requested)
+            .ExecuteUpdateAsync(s => s.SetProperty(p => p.LastReadSeq, requested), ct) > 0;
+
+        if (!changed && conversation.Type == ConversationType.Channel
+            && !await db.Participants.AnyAsync(p => p.ConversationId == conversation.Id && p.UserId == me, ct))
+        {
+            // Skaitau kanalą be dalyvio eilutės – sukuriame via_role eilutę.
+            db.Participants.Add(new ConversationParticipant
+            {
+                ConversationId = conversation.Id,
+                UserId = me,
+                LastReadSeq = requested,
+                ViaRole = true,
+                JoinedAtUtc = time.UtcNowMs(),
+            });
+            changed = requested > 0;
+        }
+
+        if (changed)
+            outbox.Enqueue(db, EventTypes.ReadCursorUpdated, conversation.Id, conversation.WorkspaceId,
+                new ReadCursorUpdated(me, conversation.Id, requested));
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
     }
 }
