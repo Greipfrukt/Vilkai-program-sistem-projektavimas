@@ -55,7 +55,7 @@ public sealed class MessagesApiTests(InfrastructureFixture infra) : IAsyncLifeti
         Assert.Equal(0, message.GetProperty("reactions").GetArrayLength());
         Assert.Matches(@"^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d\.\d{3}Z$", message.GetProperty("createdAtUtc").GetString());
 
-        var outbox = await _host.WithDbAsync(db => db.Set<OutboxMessage>().Where(o => o.AggregateId == channel).ToListAsync());
+        var outbox = await _host.WithDbAsync(db => db.Set<OutboxMessage>().Where(o => o.AggregateId == channel && o.EventType == EventTypes.MessageCreated).ToListAsync());
         var evt = Assert.Single(outbox);
         Assert.Equal(EventTypes.MessageCreated, evt.EventType);
         Assert.Equal(workspace, evt.WorkspaceId);
@@ -85,7 +85,7 @@ public sealed class MessagesApiTests(InfrastructureFixture infra) : IAsyncLifeti
         Assert.Equal(requestId, b.GetProperty("clientRequestId").GetGuid());
 
         Assert.Equal(1, await _host.WithDbAsync(db => db.Messages.CountAsync(m => m.ConversationId == channel)));
-        Assert.Equal(1, await _host.WithDbAsync(db => db.Set<OutboxMessage>().CountAsync(o => o.AggregateId == channel)));
+        Assert.Equal(1, await _host.WithDbAsync(db => db.Set<OutboxMessage>().CountAsync(o => o.AggregateId == channel && o.EventType == EventTypes.MessageCreated)));
     }
 
     [Fact]
@@ -118,7 +118,7 @@ public sealed class MessagesApiTests(InfrastructureFixture infra) : IAsyncLifeti
         var ids = await Task.WhenAll(retries.Select(async r => (await r.ReadJsonAsync()).GetProperty("id").GetGuid()));
         Assert.Single(ids.Distinct());
         Assert.Equal(51, await host.WithDbAsync(db => db.Messages.CountAsync(m => m.ConversationId == channel)));
-        Assert.Equal(51, await host.WithDbAsync(db => db.Set<OutboxMessage>().CountAsync(o => o.AggregateId == channel)));
+        Assert.Equal(51, await host.WithDbAsync(db => db.Set<OutboxMessage>().CountAsync(o => o.AggregateId == channel && o.EventType == EventTypes.MessageCreated)));
     }
 
     [Theory]

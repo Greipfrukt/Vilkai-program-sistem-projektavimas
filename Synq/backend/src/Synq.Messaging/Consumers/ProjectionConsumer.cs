@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Synq.Common.Contracts;
 using Synq.Common.Events;
 using Synq.Common.Events.Consuming;
+using Synq.Common.Events.Outbox;
 using Synq.Common.Events.Payloads;
 using Synq.Messaging.Data;
 using Synq.Messaging.Data.Entities;
@@ -50,7 +51,7 @@ public sealed class ProjectionConsumer(
 /// Projekcijų logika atskirai nuo RabbitMQ – testuose kviečiama tiesiogiai su tikru Postgres.
 /// SaveChanges nekviečia (tai daro <see cref="DurableConsumer{TDb}"/> kartu su processed_event).
 /// </summary>
-public sealed class ProjectionHandler(ILogger<ProjectionHandler> logger)
+public sealed class ProjectionHandler(OutboxWriter outbox, ILogger<ProjectionHandler> logger)
 {
     public Task HandleAsync(EventEnvelope envelope, MessagingDbContext db, CancellationToken ct) => envelope.EventType switch
     {
@@ -148,7 +149,7 @@ public sealed class ProjectionHandler(ILogger<ProjectionHandler> logger)
             .Where(v => v.ChannelId == payload.ChannelId)
             .Select(v => v.UserId)
             .ToListAsync(ct);
-
+        var participants = payload.ParticipantUserIds.Distinct().Except(alreadyVersioned).ToList();
         db.Conversations.Add(new Conversation
         {
             Id = payload.ChannelId,
@@ -158,12 +159,14 @@ public sealed class ProjectionHandler(ILogger<ProjectionHandler> logger)
             ChannelVisibility = payload.Visibility,
             ChannelVersion = 1,
             CreatedAtUtc = occurredAtUtc,
-            CreatedByUserId = payload.ParticipantUserIds.FirstOrDefault(),
-            Participants = payload.ParticipantUserIds.Distinct()
-                .Except(alreadyVersioned)
+            CreatedByUserId = participants.FirstOrDefault(),
+            Participants = participants
                 .Select(id => new ConversationParticipant { UserId = id, JoinedAtUtc = occurredAtUtc })
                 .ToList(),
         });
+        // conversation.created → gyvas push dalyviams (R-05) ir Search.
+        outbox.Enqueue(db, EventTypes.ConversationCreated, payload.ChannelId, workspaceId,
+            new ConversationCreated(payload.ChannelId, ConversationType.Channel, participants));
     }
 
     private async Task ApplyChannelUpdatedAsync(MessagingDbContext db, ChannelUpdated payload, CancellationToken ct)
@@ -204,11 +207,8 @@ public sealed class ProjectionHandler(ILogger<ProjectionHandler> logger)
             return;
         }
 
-        if (participant is not null)
-        {
-            participant.ViaRole = false;
+        if (participant is { ViaRole: false })
             return;
-        }
 
         var member = await db.WorkspaceMembers.FindAsync([workspaceId, payload.UserId], ct);
         if (member is { Active: false })
@@ -224,9 +224,16 @@ public sealed class ProjectionHandler(ILogger<ProjectionHandler> logger)
             db.Entry(member).Property(m => m.MembershipVersion).IsModified = true;
         }
 
-        db.Participants.Add(new ConversationParticipant
-        {
-            ConversationId = payload.ChannelId, UserId = payload.UserId, JoinedAtUtc = occurredAtUtc,
-        });
+        if (participant is not null)
+            participant.ViaRole = false;
+        else
+            db.Participants.Add(new ConversationParticipant
+            {
+                ConversationId = payload.ChannelId, UserId = payload.UserId, JoinedAtUtc = occurredAtUtc,
+            });
+
+        // Prisijungusiam vartotojui kanalas „atsiranda“ – conversation.created tik jam (WS push, R-05).
+        outbox.Enqueue(db, EventTypes.ConversationCreated, payload.ChannelId, workspaceId,
+            new ConversationCreated(payload.ChannelId, ConversationType.Channel, [payload.UserId]));
     }
 }

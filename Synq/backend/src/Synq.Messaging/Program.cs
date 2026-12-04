@@ -21,7 +21,7 @@ builder.Services.AddSynqRedis(config);
 builder.Services.AddSynqRabbitMq(config, $"messaging:{config["Messaging:InstanceId"] ?? "local"}");
 builder.Services.AddOutboxRelay<MessagingDbContext>(config);
 builder.Services.AddEventConsumer<ProjectionConsumer>(config);
-builder.Services.AddSingleton<ProjectionHandler>();
+builder.Services.AddScoped<ProjectionHandler>();
 
 builder.Services.AddSynqInternalClient(WorkspaceAccessClient.ClientName, config["Services:Workspace"] ?? "http://workspace:8080");
 builder.Services.AddSingleton<IWorkspaceAccess, WorkspaceAccessClient>();
@@ -29,6 +29,7 @@ builder.Services.AddSingleton<ISendRateLimiter, RedisSendRateLimiter>();
 builder.Services.AddScoped<ConversationGuard>();
 builder.Services.AddScoped<MessageReader>();
 builder.Services.AddScoped<MessageSender>();
+builder.Services.AddScoped<ConversationViews>();
 
 // Redis čia tik siuntimo limitui, kuris be jo leidžia siųsti - jo gedimas neturi išjungti abiejų instancijų gateway'uje.
 builder.Services.AddHealthChecks().AddPostgresCheck(config).AddRedisCheck(HealthStatus.Degraded).AddRabbitMqCheck();
@@ -36,7 +37,9 @@ builder.Services.AddHealthChecks().AddPostgresCheck(config).AddRedisCheck(Health
 var app = builder.Build();
 
 app.UseSynqDefaults();
+app.MapConversationsEndpoints();
 app.MapMessagesEndpoints();
+app.MapMessagingInternalEndpoints();
 
 await app.MigrateDatabaseAsync<MessagingDbContext>();
 app.Run();
