@@ -7,7 +7,7 @@ namespace Synq.Messaging.Data.Entities;
 
 /// <summary>
 /// Pokalbis: CHANNEL (Id = channelId), DIRECT arba GROUP.
-/// <see cref="LastSeq"/> – paskutinės žinutės seq; didinamas vienu UPDATE siunčiant žinutę (eilutė lieka užrakinta iki commit).
+/// <see cref="LastSeq"/> - paskutinės žinutės seq; didinamas vienu UPDATE siunčiant žinutę (eilutė lieka užrakinta iki commit).
 /// </summary>
 public sealed class Conversation
 {

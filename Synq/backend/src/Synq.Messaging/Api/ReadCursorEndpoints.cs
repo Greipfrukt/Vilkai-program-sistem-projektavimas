@@ -76,7 +76,7 @@ public static class ReadCursorEndpoints
         if (!changed && conversation.Type == ConversationType.Channel
             && !await db.Participants.AnyAsync(p => p.ConversationId == conversation.Id && p.UserId == me, ct))
         {
-            // Skaitau kanalą be dalyvio eilutės – sukuriame via_role eilutę.
+            // Skaitau kanalą be dalyvio eilutės - sukuriame via_role eilutę.
             db.Participants.Add(new ConversationParticipant
             {
                 ConversationId = conversation.Id,
