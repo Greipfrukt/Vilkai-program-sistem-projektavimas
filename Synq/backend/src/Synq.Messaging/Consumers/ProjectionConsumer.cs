@@ -114,6 +114,11 @@ public sealed class ProjectionHandler(ILogger<ProjectionHandler> logger)
 
         if (!active)
         {
+            // Pirma įrašome narystės eilutę (ji užrakinama iki commit), tik tada triname dalyvius. Lygiagretus
+            // channel.participant-added tą pačią eilutę "paliečia", todėl arba palaukia ir gauna konfliktą, arba
+            // spėja anksčiau ir jo pridėtą dalyvį šis trynimas jau mato.
+            await db.SaveChangesAsync(ct);
+
             // Pašalintas narys nebeturi prieigos prie jokio šio workspace pokalbio.
             await db.Participants
                 .Where(p => p.UserId == payload.UserId && p.Conversation.WorkspaceId == workspaceId)
@@ -176,8 +181,8 @@ public sealed class ProjectionHandler(ILogger<ProjectionHandler> logger)
     private async Task ApplyParticipantAsync(
         MessagingDbContext db, ChannelParticipantChanged payload, bool added, DateTime occurredAtUtc, CancellationToken ct)
     {
-        if (!await db.Conversations.AnyAsync(c => c.Id == payload.ChannelId, ct))
-            throw ChannelNotProjectedYet(added ? EventTypes.ChannelParticipantAdded : EventTypes.ChannelParticipantRemoved, payload.ChannelId);
+        var workspaceId = await db.Conversations.Where(c => c.Id == payload.ChannelId).Select(c => (Guid?)c.WorkspaceId).SingleOrDefaultAsync(ct)
+            ?? throw ChannelNotProjectedYet(added ? EventTypes.ChannelParticipantAdded : EventTypes.ChannelParticipantRemoved, payload.ChannelId);
 
         var version = await db.ChannelMembershipVersions.FindAsync([payload.ChannelId, payload.UserId], ct);
         if (version is not null && payload.MembershipVersion <= version.Version)
@@ -203,6 +208,20 @@ public sealed class ProjectionHandler(ILogger<ProjectionHandler> logger)
         {
             participant.ViaRole = false;
             return;
+        }
+
+        var member = await db.WorkspaceMembers.FindAsync([workspaceId, payload.UserId], ct);
+        if (member is { Active: false })
+        {
+            // Pavėlavęs kanalo įvykis po workspace.member-removed negali grąžinti prieigos.
+            logger.LogInformation("channel.participant-added for removed member {UserId} ignored", payload.UserId);
+            return;
+        }
+        if (member is not null)
+        {
+            // "Paliečiame" narystės eilutę: UPDATE su concurrency token užrakina ją ir patikrina, kad lygiagrečiai
+            // nebuvo pritaikytas pašalinimas (jei buvo - konfliktas ir pakartojimas).
+            db.Entry(member).Property(m => m.MembershipVersion).IsModified = true;
         }
 
         db.Participants.Add(new ConversationParticipant

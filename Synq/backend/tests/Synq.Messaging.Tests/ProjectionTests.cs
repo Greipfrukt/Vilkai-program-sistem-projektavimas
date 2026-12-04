@@ -209,4 +209,41 @@ public sealed class ProjectionTests(InfrastructureFixture infra) : IAsyncLifetim
 
         Assert.Equal([other], await _host.WithDbAsync(db => db.Participants.Where(p => p.ConversationId == channel).Select(p => p.UserId).ToListAsync()));
     }
+
+    // ---------------------------------------------------------------- kanalo dalyvis ir workspace pašalinimas
+
+    [Fact]
+    public async Task Late_participant_added_after_workspace_removal_does_not_restore_access()
+    {
+        var workspace = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        var user = Guid.NewGuid();
+        var channel = Guid.NewGuid();
+        await _host.ApplyEventAsync(EventTypes.WorkspaceMemberAdded, workspace, workspace, new MembershipChanged(user, WorkspaceRole.Member, 1));
+        await _host.ApplyEventAsync(EventTypes.ChannelCreated, channel, workspace, new ChannelCreated(channel, "general", ChannelVisibility.Public, [owner]));
+        await _host.ApplyEventAsync(EventTypes.WorkspaceMemberRemoved, workspace, workspace, new MembershipChanged(user, null, 2));
+
+        await _host.ApplyEventAsync(EventTypes.ChannelParticipantAdded, channel, workspace, new ChannelParticipantChanged(channel, user, 1));
+
+        Assert.Equal([owner], await _host.WithDbAsync(db => db.Participants.Where(p => p.ConversationId == channel).Select(p => p.UserId).ToListAsync()));
+    }
+
+    [Fact]
+    public async Task Participant_added_racing_with_workspace_removal_conflicts_and_is_skipped_on_retry()
+    {
+        var workspace = Guid.NewGuid();
+        var owner = Guid.NewGuid();
+        var user = Guid.NewGuid();
+        var channel = Guid.NewGuid();
+        await _host.ApplyEventAsync(EventTypes.WorkspaceMemberAdded, workspace, workspace, new MembershipChanged(user, WorkspaceRole.Member, 1));
+        await _host.ApplyEventAsync(EventTypes.ChannelCreated, channel, workspace, new ChannelCreated(channel, "general", ChannelVisibility.Public, [owner]));
+
+        // Viena instancija prideda dalyvį (narys dar aktyvus), kita tuo metu pašalina narį ir įrašo pirma.
+        await using var add = await _host.BeginEventAsync(EventTypes.ChannelParticipantAdded, channel, workspace, new ChannelParticipantChanged(channel, user, 1));
+        await _host.ApplyEventAsync(EventTypes.WorkspaceMemberRemoved, workspace, workspace, new MembershipChanged(user, null, 2));
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(add.CommitAsync);
+
+        await _host.ApplyEventAsync(EventTypes.ChannelParticipantAdded, channel, workspace, new ChannelParticipantChanged(channel, user, 1));
+        Assert.Equal([owner], await _host.WithDbAsync(db => db.Participants.Where(p => p.ConversationId == channel).Select(p => p.UserId).ToListAsync()));
+    }
 }
