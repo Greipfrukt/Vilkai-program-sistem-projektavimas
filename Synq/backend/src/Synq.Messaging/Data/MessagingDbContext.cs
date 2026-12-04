@@ -35,6 +35,8 @@ public sealed class MessagingDbContext(DbContextOptions<MessagingDbContext> opti
             e.Property(x => x.DirectKey).HasMaxLength(80);
             e.HasIndex(x => new { x.WorkspaceId, x.DirectKey }).IsUnique().HasFilter("direct_key IS NOT NULL");
             e.HasIndex(x => x.WorkspaceId);
+            // Dvi instancijos konkuruoja dėl messaging.events: senesnis įvykis negali perrašyti naujesnio.
+            e.Property(x => x.ChannelVersion).IsConcurrencyToken();
         });
 
         modelBuilder.Entity<ConversationParticipant>(e =>
@@ -89,6 +91,7 @@ public sealed class MessagingDbContext(DbContextOptions<MessagingDbContext> opti
             e.ToTable("users");
             e.HasKey(x => x.UserId);
             e.Property(x => x.DisplayName).HasMaxLength(200);
+            e.Property(x => x.ProfileVersion).IsConcurrencyToken();
         });
 
         modelBuilder.Entity<WorkspaceMemberProjection>(e =>
@@ -97,12 +100,14 @@ public sealed class MessagingDbContext(DbContextOptions<MessagingDbContext> opti
             e.HasKey(x => new { x.WorkspaceId, x.UserId });
             e.HasIndex(x => x.UserId);
             e.Property(x => x.Role).HasConversion<string>().HasMaxLength(20);
+            e.Property(x => x.MembershipVersion).IsConcurrencyToken();
         });
 
         modelBuilder.Entity<ChannelMembershipVersion>(e =>
         {
             e.ToTable("channel_membership_versions");
             e.HasKey(x => new { x.ChannelId, x.UserId });
+            e.Property(x => x.Version).IsConcurrencyToken();
         });
 
         modelBuilder.AddSynqOutbox(Schema);

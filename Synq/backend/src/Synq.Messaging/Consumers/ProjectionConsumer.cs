@@ -20,6 +20,8 @@ namespace Synq.Messaging.Consumers;
 /// <item><c>channel.participant-*</c> → pokalbio dalyviai (tik didesnis membershipVersion).</item>
 /// </list>
 /// Dublis apdorojamas vieną kartą (processed_event toje pačioje transakcijoje – bazinė klasė).
+/// Versijų stulpeliai yra concurrency token: jei kita instancija tarp nuskaitymo ir įrašymo pritaikė naujesnį
+/// įvykį, SaveChanges meta DbUpdateConcurrencyException, DurableConsumer įvykį pakartoja ir jis atmetamas kaip senas.
 /// </summary>
 public sealed class ProjectionConsumer(
     IServiceScopeFactory scopes, RabbitMqConnection rabbit, TimeProvider time, ILogger<ProjectionConsumer> logger)
@@ -68,6 +70,13 @@ public sealed class ProjectionHandler(OutboxWriter outbox, ILogger<ProjectionHan
         _ => Task.CompletedTask,
     };
 
+    /// <summary>
+    /// Kanalo įvykis atėjo anksčiau už channel.created (kitą instanciją ar pakartojimą). Neignoruojame - klaida,
+    /// kad DurableConsumer įvykį pakartotų po 1, 2, 4, 8, 16 s, kai kanalas jau bus sukurtas.
+    /// </summary>
+    private static InvalidOperationException ChannelNotProjectedYet(string eventType, Guid channelId) =>
+        new($"{eventType} for channel {channelId} arrived before channel.created; will retry.");
+
     private static Guid RequireWorkspace(EventEnvelope envelope) =>
         envelope.WorkspaceId ?? throw new InvalidOperationException($"{envelope.EventType} {envelope.EventId} has no workspaceId.");
 
@@ -106,6 +115,11 @@ public sealed class ProjectionHandler(OutboxWriter outbox, ILogger<ProjectionHan
 
         if (!active)
         {
+            // Pirma įrašome narystės eilutę (ji užrakinama iki commit), tik tada triname dalyvius. Lygiagretus
+            // channel.participant-added tą pačią eilutę "paliečia", todėl arba palaukia ir gauna konfliktą, arba
+            // spėja anksčiau ir jo pridėtą dalyvį šis trynimas jau mato.
+            await db.SaveChangesAsync(ct);
+
             // Pašalintas narys nebeturi prieigos prie jokio šio workspace pokalbio.
             await db.Participants
                 .Where(p => p.UserId == payload.UserId && p.Conversation.WorkspaceId == workspaceId)
@@ -129,7 +143,13 @@ public sealed class ProjectionHandler(OutboxWriter outbox, ILogger<ProjectionHan
             return;
         }
 
-        var participants = payload.ParticipantUserIds.Distinct().ToList();
+        // Jei dalyvio įvykis kažkaip buvo pritaikytas anksčiau, jo versija svarbesnė už pradinį sąrašą
+        // (pvz. kūrėjas jau pašalintas) - tokių vartotojų iš sąrašo neatkuriame.
+        var alreadyVersioned = await db.ChannelMembershipVersions
+            .Where(v => v.ChannelId == payload.ChannelId)
+            .Select(v => v.UserId)
+            .ToListAsync(ct);
+        var participants = payload.ParticipantUserIds.Distinct().Except(alreadyVersioned).ToList();
         db.Conversations.Add(new Conversation
         {
             Id = payload.ChannelId,
@@ -151,12 +171,8 @@ public sealed class ProjectionHandler(OutboxWriter outbox, ILogger<ProjectionHan
 
     private async Task ApplyChannelUpdatedAsync(MessagingDbContext db, ChannelUpdated payload, CancellationToken ct)
     {
-        var conversation = await db.Conversations.FindAsync([payload.ChannelId], ct);
-        if (conversation is null)
-        {
-            logger.LogWarning("channel.updated for unknown channel {ChannelId} ignored", payload.ChannelId);
-            return;
-        }
+        var conversation = await db.Conversations.FindAsync([payload.ChannelId], ct)
+            ?? throw ChannelNotProjectedYet(EventTypes.ChannelUpdated, payload.ChannelId);
         if (payload.ChannelVersion <= conversation.ChannelVersion)
             return;
 
@@ -168,6 +184,9 @@ public sealed class ProjectionHandler(OutboxWriter outbox, ILogger<ProjectionHan
     private async Task ApplyParticipantAsync(
         MessagingDbContext db, ChannelParticipantChanged payload, bool added, DateTime occurredAtUtc, CancellationToken ct)
     {
+        var workspaceId = await db.Conversations.Where(c => c.Id == payload.ChannelId).Select(c => (Guid?)c.WorkspaceId).SingleOrDefaultAsync(ct)
+            ?? throw ChannelNotProjectedYet(added ? EventTypes.ChannelParticipantAdded : EventTypes.ChannelParticipantRemoved, payload.ChannelId);
+
         var version = await db.ChannelMembershipVersions.FindAsync([payload.ChannelId, payload.UserId], ct);
         if (version is not null && payload.MembershipVersion <= version.Version)
             return;
@@ -191,11 +210,18 @@ public sealed class ProjectionHandler(OutboxWriter outbox, ILogger<ProjectionHan
         if (participant is { ViaRole: false })
             return;
 
-        var workspaceId = await db.Conversations.Where(c => c.Id == payload.ChannelId).Select(c => (Guid?)c.WorkspaceId).FirstOrDefaultAsync(ct);
-        if (workspaceId is null)
+        var member = await db.WorkspaceMembers.FindAsync([workspaceId, payload.UserId], ct);
+        if (member is { Active: false })
         {
-            logger.LogWarning("channel.participant-added for unknown channel {ChannelId} ignored", payload.ChannelId);
+            // Pavėlavęs kanalo įvykis po workspace.member-removed negali grąžinti prieigos.
+            logger.LogInformation("channel.participant-added for removed member {UserId} ignored", payload.UserId);
             return;
+        }
+        if (member is not null)
+        {
+            // "Paliečiame" narystės eilutę: UPDATE su concurrency token užrakina ją ir patikrina, kad lygiagrečiai
+            // nebuvo pritaikytas pašalinimas (jei buvo - konfliktas ir pakartojimas).
+            db.Entry(member).Property(m => m.MembershipVersion).IsModified = true;
         }
 
         if (participant is not null)
