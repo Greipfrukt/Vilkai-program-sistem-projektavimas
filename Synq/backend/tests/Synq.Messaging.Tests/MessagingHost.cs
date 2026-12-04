@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
 using Microsoft.EntityFrameworkCore.Storage;
@@ -24,16 +25,23 @@ public sealed class MessagingHost : IAsyncDisposable
 {
     private readonly ServiceFactory<Program> _root;
 
-    public MessagingHost(InfrastructureFixture infra, bool rateLimit = true, Action<IServiceCollection>? configure = null)
+    public MessagingHost(
+        InfrastructureFixture infra, bool rateLimit = true, Action<IServiceCollection>? configure = null,
+        IReadOnlyDictionary<string, string?>? settings = null)
     {
         _root = new ServiceFactory<Program>(infra);
-        Factory = _root.WithWebHostBuilder(b => b.ConfigureTestServices(services =>
+        Factory = _root.WithWebHostBuilder(b =>
+        {
+            foreach (var (key, value) in settings ?? new Dictionary<string, string?>())
+                b.UseSetting(key, value);
+            b.ConfigureTestServices(services =>
         {
             services.AddSingleton<IWorkspaceAccess>(Access);
             if (!rateLimit)
                 services.AddSingleton<ISendRateLimiter, NoRateLimit>();
             configure?.Invoke(services);
-        }));
+        });
+        });
     }
 
     public WebApplicationFactory<Program> Factory { get; }
@@ -52,6 +60,19 @@ public sealed class MessagingHost : IAsyncDisposable
         var client = Factory.CreateClient(new WebApplicationFactoryClientOptions { HandleCookies = false });
         client.DefaultRequestHeaders.Add(SynqHeaders.InternalToken, ServiceFactory<Program>.InternalToken);
         return client;
+    }
+
+    /// <summary>WebSocket klientas per TestServer, tarsi gateway jau patikrino sesiją.</summary>
+    public async Task<WsTestClient> ConnectWsAsync(Guid userId, Guid? sessionId = null)
+    {
+        var client = Factory.Server.CreateWebSocketClient();
+        client.ConfigureRequest = request =>
+        {
+            request.Headers[SynqHeaders.UserId] = userId.ToString();
+            request.Headers[SynqHeaders.SessionId] = (sessionId ?? Guid.NewGuid()).ToString();
+        };
+        var socket = await client.ConnectAsync(new Uri(Factory.Server.BaseAddress, "/api/v1/ws"), CancellationToken.None);
+        return new WsTestClient(socket);
     }
 
     /// <summary>Įvykis taip, kaip jį apdorotų messaging.events vartotojas (be RabbitMQ).</summary>

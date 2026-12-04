@@ -10,6 +10,7 @@ using Synq.Messaging.Clients;
 using Synq.Messaging.Consumers;
 using Synq.Messaging.Data;
 using Synq.Messaging.Domain;
+using Synq.Messaging.Realtime;
 
 // R-01–R-08 – Messaging Service (FR-011–019, 021), 2 instancijos.
 var builder = WebApplication.CreateBuilder(args);
@@ -31,15 +32,28 @@ builder.Services.AddScoped<MessageReader>();
 builder.Services.AddScoped<MessageSender>();
 builder.Services.AddScoped<ConversationViews>();
 
+// R-05 – WebSocket ir gyvas fan-out.
+var realtime = new RealtimeOptions();
+config.GetSection("Messaging:Ws").Bind(realtime);
+builder.Services.AddSingleton(realtime);
+builder.Services.AddSingleton<ConnectionRegistry>();
+builder.Services.AddSingleton<RevocationHandler>();
+builder.Services.AddSingleton<LiveEventDispatcher>();
+builder.Services.AddHostedService<HeartbeatMonitor>();
+if (RabbitMqOptions.From(config).Enabled)
+    builder.Services.AddHostedService<LiveEventFanout>();
+
 // Redis čia tik siuntimo limitui, kuris be jo leidžia siųsti - jo gedimas neturi išjungti abiejų instancijų gateway'uje.
 builder.Services.AddHealthChecks().AddPostgresCheck(config).AddRedisCheck(HealthStatus.Degraded).AddRabbitMqCheck();
 
 var app = builder.Build();
 
 app.UseSynqDefaults();
+app.UseWebSockets();
 app.MapConversationsEndpoints();
 app.MapMessagesEndpoints();
 app.MapMessagingInternalEndpoints();
+app.MapWsEndpoint();
 
 await app.MigrateDatabaseAsync<MessagingDbContext>();
 app.Run();
