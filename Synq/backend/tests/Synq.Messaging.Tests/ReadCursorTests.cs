@@ -1,6 +1,7 @@
 using System.Net.Http.Json;
 using System.Net;
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using Synq.Common.Contracts;
 using Synq.Common.Events;
 using Synq.Common.Events.Outbox;
@@ -70,6 +71,38 @@ public sealed class ReadCursorTests(InfrastructureFixture infra) : IAsyncLifetim
         var item = list.GetProperty("items").EnumerateArray().Single(i => i.GetProperty("id").GetGuid() == channel);
         Assert.Equal(5, item.GetProperty("lastReadSeq").GetInt64());
         Assert.Equal(0, item.GetProperty("unreadCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task Via_role_row_created_concurrently_still_gets_the_higher_cursor()
+    {
+        var alice = await _host.UserAsync("Alice");
+        var carol = await _host.UserAsync("Carol");
+        var workspace = await _host.WorkspaceAsync(alice, carol);
+        var channel = await _host.ChannelAsync(workspace, ChannelVisibility.Public, alice);
+        await SendManyAsync(_host.ClientAs(alice), channel, 5);
+
+        // Kita Carol užklausa jau įterpė via_role eilutę su mažesniu žymekliu, bet dar neįrašė (commit).
+        await using var scope = _host.Factory.Services.CreateAsyncScope();
+        var other = scope.ServiceProvider.GetRequiredService<Synq.Messaging.Data.MessagingDbContext>();
+        await using var tx = await other.Database.BeginTransactionAsync();
+        other.Participants.Add(new Synq.Messaging.Data.Entities.ConversationParticipant
+        {
+            ConversationId = channel, UserId = carol, LastReadSeq = 2, ViaRole = true, JoinedAtUtc = DateTime.UtcNow,
+        });
+        await other.SaveChangesAsync();
+
+        var put = PutAsync(carol, channel, new { lastReadSeq = 5 });
+        await Task.Delay(500);
+        Assert.False(put.IsCompleted, "PUT turi laukti kitos transakcijos įterptos eilutės");
+        await tx.CommitAsync();
+
+        var response = await put;
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+        Assert.Equal(5, (await response.ReadJsonAsync()).GetProperty("lastReadSeq").GetInt64());
+        var row = await _host.WithDbAsync(db => db.Participants.SingleAsync(p => p.ConversationId == channel && p.UserId == carol));
+        Assert.Equal(5, row.LastReadSeq);
+        Assert.Equal(1, await CursorEventsAsync(channel));
     }
 
     [Fact]
