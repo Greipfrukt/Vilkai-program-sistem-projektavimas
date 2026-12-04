@@ -1,3 +1,4 @@
+using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Synq.Common;
 using Synq.Common.Caching;
 using Synq.Common.Data;
@@ -30,7 +31,8 @@ builder.Services.AddScoped<MessageReader>();
 builder.Services.AddScoped<MessageSender>();
 builder.Services.AddScoped<ConversationViews>();
 
-builder.Services.AddHealthChecks().AddPostgresCheck(config).AddRedisCheck().AddRabbitMqCheck();
+// Redis čia tik siuntimo limitui, kuris be jo leidžia siųsti - jo gedimas neturi išjungti abiejų instancijų gateway'uje.
+builder.Services.AddHealthChecks().AddPostgresCheck(config).AddRedisCheck(HealthStatus.Degraded).AddRabbitMqCheck();
 
 var app = builder.Build();
 
