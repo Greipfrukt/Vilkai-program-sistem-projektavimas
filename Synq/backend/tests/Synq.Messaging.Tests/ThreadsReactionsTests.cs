@@ -211,4 +211,31 @@ public sealed class ThreadsReactionsTests(InfrastructureFixture infra) : IAsyncL
         Assert.Equal("tada", reaction.GetProperty("emoji").GetString());
         Assert.False(reaction.GetProperty("reactedByMe").GetBoolean());
     }
+
+    [Fact]
+    public async Task Concurrent_reactions_emit_each_count_once()
+    {
+        // Lygiagrečios reakcijos į tą pačią žinutę: kiekvienas reaction.changed turi matyti ankstesnes,
+        // kitaip klientai gauna pasenusį skaičių (pvz. du įvykiai su count = 1, nors reakcijų dvi).
+        const int users = 12;
+        var alice = await _host.UserAsync("Alice");
+        var others = new List<Guid>();
+        for (var i = 0; i < users - 1; i++)
+            others.Add(await _host.UserAsync($"User{i}"));
+        var workspace = await _host.WorkspaceAsync(alice, [.. others]);
+        var channel = await _host.ChannelAsync(workspace, ChannelVisibility.Public, [alice, .. others]);
+        var message = (await SendAsync(alice, channel, "reaguokit")).GetProperty("id").GetGuid();
+
+        var responses = await Task.WhenAll(new[] { alice }.Concat(others).Select(u => ReactAsync(u, message, "thumbs_up")));
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+
+        var counts = (await ReactionEventsAsync(channel)).Select(e => e.Counts["thumbs_up"]).Order().ToList();
+        Assert.Equal(Enumerable.Range(1, users), counts);
+
+        // Ir atgal: lygiagretūs atšaukimai.
+        await Task.WhenAll(others.Select(u => UnreactAsync(u, message, "thumbs_up")));
+        var removals = (await ReactionEventsAsync(channel)).Where(e => !e.Added)
+            .Select(e => e.Counts.GetValueOrDefault("thumbs_up")).Order().ToList();
+        Assert.Equal(Enumerable.Range(1, users - 1), removals);
+    }
 }

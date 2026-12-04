@@ -27,13 +27,7 @@ public sealed class ReactionService(
         var (message, conversation) = await RequireAsync(messageId, userId, emoji, ct);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
-        // FOR SHARE – lygiagretus trynimas (FOR UPDATE) palauks arba mes pamatysime jau ištrintą žinutę.
-        var locked = (await db.Messages
-            .FromSql($"SELECT * FROM messaging.messages WHERE id = {messageId} FOR SHARE")
-            .AsNoTracking()
-            .ToListAsync(ct)).Single();
-        if (locked.Deleted)
-            throw ApiException.NotFound();
+        await LockLiveMessageAsync(messageId, ct);
 
         var inserted = await db.Database.ExecuteSqlAsync($"""
             INSERT INTO messaging.reactions (message_id, user_id, emoji, created_at_utc)
@@ -52,12 +46,30 @@ public sealed class ReactionService(
         var (_, conversation) = await RequireAsync(messageId, userId, emoji, ct);
 
         await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await LockLiveMessageAsync(messageId, ct);
+
         var removed = await db.Reactions
             .Where(r => r.MessageId == messageId && r.UserId == userId && r.Emoji == emoji)
             .ExecuteDeleteAsync(ct);
         if (removed > 0)
             await EnqueueChangedAsync(conversation, messageId, userId, emoji, added: false, ct);
         await tx.CommitAsync(ct);
+    }
+
+    /// <summary>
+    /// Reakcijų pakeitimai vienai žinutei vykdomi po vieną (FOR UPDATE žinutės eilutei). Kitaip lygiagretūs
+    /// pakeitimai neberėtų vienas kito, o reaction.changed nešiotų pasenusius skaičius (pvz. du įvykiai su
+    /// count = 1, nors reakcijų dvi). Užraktas taip pat sutvarko lenktynes su trynimu: ištrinta žinutė → 404.
+    /// ToListAsync, ne SingleAsync – kad EF nevyniotų FOR UPDATE užklausos į subquery.
+    /// </summary>
+    private async Task LockLiveMessageAsync(Guid messageId, CancellationToken ct)
+    {
+        var locked = (await db.Messages
+            .FromSql($"SELECT * FROM messaging.messages WHERE id = {messageId} FOR UPDATE")
+            .AsNoTracking()
+            .ToListAsync(ct)).Single();
+        if (locked.Deleted)
+            throw ApiException.NotFound();
     }
 
     private async Task<(Message Message, Conversation Conversation)> RequireAsync(Guid messageId, Guid userId, string emoji, CancellationToken ct)
