@@ -57,12 +57,16 @@ public static class HealthSetup
             return connection.IsOpen ? HealthCheckResult.Healthy() : HealthCheckResult.Degraded("Connection is recovering");
         }), HealthStatus.Degraded, [ReadyTag], BrokerCheckTimeout));
 
-    public static IHealthChecksBuilder AddRedisCheck(this IHealthChecksBuilder builder) =>
+    /// <param name="failureStatus">
+    /// Unhealthy (numatyta) - be Redis servisas neveikia. Degraded - Redis tik pagalbinis (pvz. Messaging siuntimo
+    /// limitas veikia "fail open"), todėl jo gedimas rodomas kaip DOWN, bet ready lieka 200.
+    /// </param>
+    public static IHealthChecksBuilder AddRedisCheck(this IHealthChecksBuilder builder, HealthStatus failureStatus = HealthStatus.Unhealthy) =>
         builder.Add(new HealthCheckRegistration(Redis, sp => new DelegateHealthCheck(async _ =>
         {
             await sp.GetRequiredService<IConnectionMultiplexer>().GetDatabase().PingAsync();
             return HealthCheckResult.Healthy();
-        }), HealthStatus.Unhealthy, [ReadyTag], CheckTimeout));
+        }), failureStatus, [ReadyTag], CheckTimeout));
 
     public static IEndpointRouteBuilder MapSynqHealth(this IEndpointRouteBuilder endpoints)
     {

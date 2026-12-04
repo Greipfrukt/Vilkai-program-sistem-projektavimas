@@ -2,6 +2,7 @@ using System.Text.Json;
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
+using Microsoft.EntityFrameworkCore.Storage;
 using Microsoft.Extensions.DependencyInjection;
 using Synq.Common.Contracts;
 using Synq.Common.Events;
@@ -87,6 +88,36 @@ public sealed class MessagingHost : IAsyncDisposable
         await scope.ServiceProvider.GetRequiredService<ProjectionHandler>().HandleAsync(envelope, db, CancellationToken.None);
         await db.SaveChangesAsync();
         await tx.CommitAsync();
+    }
+
+    /// <summary>
+    /// Įvykis apdorotas, bet dar neįrašytas – tarsi kita instancija jį būtų pradėjusi tuo pačiu metu.
+    /// Leidžia testuose sukurti konkuruojančių vartotojų lenktynes be RabbitMQ.
+    /// </summary>
+    public async Task<PendingEvent> BeginEventAsync<T>(string eventType, Guid aggregateId, Guid? workspaceId, T payload)
+    {
+        var envelope = new EventEnvelope(Guid.CreateVersion7(), eventType, aggregateId, workspaceId, 1, DateTime.UtcNow,
+            JsonSerializer.SerializeToElement(payload, SynqJson.Options));
+        var scope = Factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<MessagingDbContext>();
+        var tx = await db.Database.BeginTransactionAsync();
+        await scope.ServiceProvider.GetRequiredService<ProjectionHandler>().HandleAsync(envelope, db, CancellationToken.None);
+        return new PendingEvent(scope, db, tx);
+    }
+
+    public sealed class PendingEvent(AsyncServiceScope scope, MessagingDbContext db, IDbContextTransaction tx) : IAsyncDisposable
+    {
+        public async Task CommitAsync()
+        {
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+
+        public async ValueTask DisposeAsync()
+        {
+            await tx.DisposeAsync();
+            await scope.DisposeAsync();
+        }
     }
 
     public async Task WithDbAsync(Func<MessagingDbContext, Task> action)
