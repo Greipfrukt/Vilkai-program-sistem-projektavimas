@@ -60,7 +60,7 @@ public sealed class ReactionService(
     /// <summary>
     /// Reakcijų pakeitimai vienai žinutei vykdomi po vieną (žinutės eilutė užrakinama per <see cref="MessageLock"/>).
     /// Kitaip lygiagretūs pakeitimai nematytų vienas kito, o reaction.changed nešiotų pasenusius skaičius (pvz. du
-    /// įvykiai su count = 1, nors reakcijų dvi). Užraktas taip pat sutvarko lenktynes su trynimu: ištrinta žinutė → 404.
+    /// įvykiai su count = 1, nors reakcijų dvi). Užraktas taip pat sutvarko lenktynes su trynimu: ištrinta žinutė -> 404.
     /// </summary>
     private async Task LockLiveMessageAsync(Guid messageId, CancellationToken ct)
     {
