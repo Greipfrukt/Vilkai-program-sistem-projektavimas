@@ -19,6 +19,8 @@ namespace Synq.Messaging.Consumers;
 /// <item><c>channel.participant-*</c> → pokalbio dalyviai (tik didesnis membershipVersion).</item>
 /// </list>
 /// Dublis apdorojamas vieną kartą (processed_event toje pačioje transakcijoje – bazinė klasė).
+/// Versijų stulpeliai yra concurrency token: jei kita instancija tarp nuskaitymo ir įrašymo pritaikė naujesnį
+/// įvykį, SaveChanges meta DbUpdateConcurrencyException, DurableConsumer įvykį pakartoja ir jis atmetamas kaip senas.
 /// </summary>
 public sealed class ProjectionConsumer(
     IServiceScopeFactory scopes, RabbitMqConnection rabbit, TimeProvider time, ILogger<ProjectionConsumer> logger)

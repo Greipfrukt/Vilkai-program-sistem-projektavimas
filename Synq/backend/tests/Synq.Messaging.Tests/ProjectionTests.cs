@@ -89,4 +89,74 @@ public sealed class ProjectionTests(InfrastructureFixture infra) : IAsyncLifetim
         await _host.ApplyEventAsync(EventTypes.ChannelParticipantAdded, channel, workspace, new ChannelParticipantChanged(channel, bob, 3));
         Assert.Equal(2, await _host.WithDbAsync(db => db.Participants.CountAsync(p => p.ConversationId == channel)));
     }
+
+    // ---------------------------------------------------------------- konkuruojančios instancijos
+
+    [Fact]
+    public async Task Older_profile_event_committing_last_is_rejected_and_ignored_on_retry()
+    {
+        var id = Guid.NewGuid();
+        await _host.ApplyEventAsync(EventTypes.UserProfileUpdated, id, null, new UserProfileUpdated(id, "v1", 0, "r@example.com", 1));
+
+        // Abi instancijos nuskaito v1; v3 įrašoma pirmiau, v2 – po jos.
+        await using var stale = await _host.BeginEventAsync(EventTypes.UserProfileUpdated, id, null, new UserProfileUpdated(id, "v2", 0, "r@example.com", 2));
+        await _host.ApplyEventAsync(EventTypes.UserProfileUpdated, id, null, new UserProfileUpdated(id, "v3", 0, "r@example.com", 3));
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(stale.CommitAsync);
+
+        // DurableConsumer pakartoja v2 – dabar jis matomas kaip senas.
+        await _host.ApplyEventAsync(EventTypes.UserProfileUpdated, id, null, new UserProfileUpdated(id, "v2", 0, "r@example.com", 2));
+        var user = await _host.WithDbAsync(db => db.Users.SingleAsync(u => u.UserId == id));
+        Assert.Equal(("v3", 3), (user.DisplayName, user.ProfileVersion));
+    }
+
+    [Fact]
+    public async Task Older_membership_event_committing_last_cannot_undo_removal()
+    {
+        var workspace = Guid.NewGuid();
+        var user = Guid.NewGuid();
+        await _host.ApplyEventAsync(EventTypes.WorkspaceMemberAdded, workspace, workspace, new MembershipChanged(user, WorkspaceRole.Member, 1));
+
+        await using var stale = await _host.BeginEventAsync(EventTypes.WorkspaceRoleChanged, workspace, workspace,
+            new MembershipChanged(user, WorkspaceRole.Administrator, 2));
+        await _host.ApplyEventAsync(EventTypes.WorkspaceMemberRemoved, workspace, workspace, new MembershipChanged(user, null, 3));
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(stale.CommitAsync);
+
+        var member = await _host.WithDbAsync(db => db.WorkspaceMembers.SingleAsync(m => m.WorkspaceId == workspace && m.UserId == user));
+        Assert.False(member.Active);
+        Assert.Equal(3, member.MembershipVersion);
+    }
+
+    [Fact]
+    public async Task Older_channel_update_committing_last_is_rejected()
+    {
+        var workspace = Guid.NewGuid();
+        var channel = Guid.NewGuid();
+        await _host.ApplyEventAsync(EventTypes.ChannelCreated, channel, workspace, new ChannelCreated(channel, "general", ChannelVisibility.Public, [Guid.NewGuid()]));
+
+        await using var stale = await _host.BeginEventAsync(EventTypes.ChannelUpdated, channel, workspace, new ChannelUpdated(channel, "senas", false, 2));
+        await _host.ApplyEventAsync(EventTypes.ChannelUpdated, channel, workspace, new ChannelUpdated(channel, "naujas", true, 3));
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(stale.CommitAsync);
+
+        var conversation = await _host.WithDbAsync(db => db.Conversations.SingleAsync(c => c.Id == channel));
+        Assert.Equal(("naujas", true, 3L), (conversation.Name, conversation.Archived, conversation.ChannelVersion));
+    }
+
+    [Fact]
+    public async Task Older_participant_add_committing_last_cannot_restore_removed_participant()
+    {
+        var workspace = Guid.NewGuid();
+        var alice = Guid.NewGuid();
+        var bob = Guid.NewGuid();
+        var channel = Guid.NewGuid();
+        await _host.ApplyEventAsync(EventTypes.ChannelCreated, channel, workspace, new ChannelCreated(channel, "general", ChannelVisibility.Public, [alice]));
+        await _host.ApplyEventAsync(EventTypes.ChannelParticipantAdded, channel, workspace, new ChannelParticipantChanged(channel, bob, 1));
+
+        // Abu mato v1: "added" v2 ir "removed" v3 lenktyniauja, v3 įrašomas pirmas.
+        await using var stale = await _host.BeginEventAsync(EventTypes.ChannelParticipantAdded, channel, workspace, new ChannelParticipantChanged(channel, bob, 2));
+        await _host.ApplyEventAsync(EventTypes.ChannelParticipantRemoved, channel, workspace, new ChannelParticipantChanged(channel, bob, 3));
+        await Assert.ThrowsAsync<DbUpdateConcurrencyException>(stale.CommitAsync);
+
+        Assert.Equal([alice], await _host.WithDbAsync(db => db.Participants.Where(p => p.ConversationId == channel).Select(p => p.UserId).ToListAsync()));
+        Assert.Equal(3, await _host.WithDbAsync(db => db.ChannelMembershipVersions.Where(v => v.ChannelId == channel && v.UserId == bob).Select(v => v.Version).SingleAsync()));
+    }
 }
