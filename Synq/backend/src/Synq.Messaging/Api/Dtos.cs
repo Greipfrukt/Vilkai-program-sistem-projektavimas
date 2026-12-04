@@ -40,3 +40,6 @@ public sealed record ConversationAccessDto(bool CanRead, bool CanWrite);
 
 /// <summary>/internal/v1/workspaces/{id}/users/{userId}/conversation-ids atsakymas.</summary>
 public sealed record ConversationIdsDto(IReadOnlyList<Guid> ConversationIds);
+
+/// <summary>yaml <c>editMessage</c> užklausa.</summary>
+public sealed record EditMessageRequest(string? Text, int? ExpectedEditVersion);

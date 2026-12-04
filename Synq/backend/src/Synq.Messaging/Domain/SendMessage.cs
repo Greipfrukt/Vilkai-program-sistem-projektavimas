@@ -33,9 +33,8 @@ public sealed class MessageSender(
     OutboxWriter outbox,
     MessageReader reader,
     ISendRateLimiter rateLimiter,
-    IWorkspaceAccess access,
-    TimeProvider time,
-    ILogger<MessageSender> logger)
+    MentionResolver mentionResolver,
+    TimeProvider time)
 {
     public async Task<SendResult> SendAsync(Conversation conversation, Guid senderId, SendCommand command, CancellationToken ct)
     {
@@ -51,7 +50,7 @@ public sealed class MessageSender(
             throw new ApiException(ErrorCodes.RateLimited, retryAfterSeconds: retryAfter);
         }
 
-        var mentions = await FilterMembersAsync(conversation.WorkspaceId, Mentions.Parse(command.Text), ct);
+        var mentions = await mentionResolver.ResolveAsync(conversation.WorkspaceId, command.Text, ct);
 
         try
         {
@@ -138,41 +137,5 @@ public sealed class MessageSender(
             throw ApiException.Validation("clientRequestId", FieldErrorCodes.NotAllowed, "This clientRequestId is already used.");
 
         return new SendResult(await reader.ToModelAsync(existing, senderId, ct), Created: false);
-    }
-
-    /// <summary>
-    /// Paminėti gali būti tik workspace nariai. Pirmiausia – projekcija; nežinomus (projekcija dar neatnaujinta)
-    /// tikrina Workspace. Jei jis nepasiekiamas – paminėjimas praleidžiamas, bet žinutė vis tiek išsiunčiama.
-    /// </summary>
-    private async Task<IReadOnlyList<Guid>> FilterMembersAsync(Guid workspaceId, IReadOnlyList<Guid> candidates, CancellationToken ct)
-    {
-        if (candidates.Count == 0)
-            return [];
-
-        var known = await db.WorkspaceMembers.AsNoTracking()
-            .Where(m => m.WorkspaceId == workspaceId && candidates.Contains(m.UserId))
-            .ToDictionaryAsync(m => m.UserId, m => m.Active, ct);
-
-        var result = new List<Guid>();
-        foreach (var id in candidates)
-        {
-            if (known.TryGetValue(id, out var active))
-            {
-                if (active)
-                    result.Add(id);
-                continue;
-            }
-
-            try
-            {
-                if ((await access.CheckAsync(id, workspaceId, null, AccessActions.WorkspaceRead, ct)).Allowed)
-                    result.Add(id);
-            }
-            catch (ApiException ex) when (ex.Code == ErrorCodes.DependencyUnavailable)
-            {
-                logger.LogWarning("Mention of {UserId} dropped: workspace access unavailable", id);
-            }
-        }
-        return result;
     }
 }

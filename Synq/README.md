@@ -34,7 +34,7 @@ Atnaujinti kiekvieno merge metu. Formos – tiksliai pagal `Synq.yaml`.
 | Kvietimai | `POST/GET /workspaces/{id}/invitations`, `DELETE …/invitations/{id}`, `GET /invitations`, `GET /invitations/{token}` | P-06 |
 | Kanalai | `POST/GET /workspaces/{id}/channels`, `GET/PATCH /channels/{id}`, `GET/POST /channels/{id}/participants`, `DELETE …/participants/{userId}` | P-08 |
 | Pokalbiai | `GET/POST /workspaces/{id}/conversations`, `GET /conversations/{id}` | R-04 |
-| Žinutės | `POST/GET /conversations/{id}/messages`, `GET /messages/{id}` | R-02, R-03 |
+| Žinutės | `POST/GET /conversations/{id}/messages`, `GET/PATCH/DELETE /messages/{id}` | R-02, R-03, R-06 |
 | Realus laikas | `GET /ws` (WebSocket: `workspace.select`, `heartbeat`, push kadrai) | R-05 |
 | Skaitymo žymeklis | `PUT /conversations/{id}/read-cursor` | R-08 |
 | Būsena | `GET /workspaces/{id}/presence`; vidiniai `PUT /internal/v1/sessions/{id}/heartbeat`, `DELETE /internal/v1/sessions/{id}` | R-09 |

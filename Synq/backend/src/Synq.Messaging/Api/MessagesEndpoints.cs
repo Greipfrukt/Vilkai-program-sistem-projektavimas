@@ -8,7 +8,7 @@ using Synq.Messaging.Domain;
 namespace Synq.Messaging.Api;
 
 /// <summary>
-/// Siuntimas (R-02), istorija ir viena žinutė (R-03).
+/// Siuntimas (R-02), istorija ir viena žinutė (R-03), redagavimas ir trynimas (R-06).
 /// </summary>
 public static class MessagesEndpoints
 {
@@ -22,7 +22,42 @@ public static class MessagesEndpoints
         conversations.MapPost("", Send);
         conversations.MapGet("", History);
 
-        app.MapGet("/api/v1/messages/{messageId:guid}", Get);
+        var message = app.MapGroup("/api/v1/messages/{messageId:guid}");
+        message.MapGet("", Get);
+        message.MapPatch("", Edit);
+        message.MapDelete("", Delete);
+    }
+
+    public const int MaxReasonLength = 200;
+
+    /// <summary>PATCH /messages/{id} – tik autorius; expectedEditVersion nesutampa → 409 EDIT_CONFLICT.</summary>
+    private static async Task<IResult> Edit(
+        Guid messageId, EditMessageRequest request, HttpContext http, MessageEditor editor, CancellationToken ct)
+    {
+        var me = http.RequireUserId();
+
+        var v = new Validator();
+        var text = v.Text("text", request.Text, min: 1, max: MaxTextLength);
+        var expected = v.Required("expectedEditVersion", request.ExpectedEditVersion);
+        if (request.ExpectedEditVersion is < 0)
+            v.Add("expectedEditVersion", FieldErrorCodes.OutOfRange, "Must be 0 or greater.");
+        v.ThrowIfInvalid();
+
+        return Results.Ok(await editor.EditAsync(messageId, me, text, expected, ct));
+    }
+
+    /// <summary>DELETE /messages/{id}?reason – autorius arba moderatorius (audito įrašas); lieka tombstone.</summary>
+    private static async Task<IResult> Delete(
+        Guid messageId, string? reason, HttpContext http, MessageEditor editor, CancellationToken ct)
+    {
+        var me = http.RequireUserId();
+
+        var trimmed = string.IsNullOrWhiteSpace(reason) ? null : reason.Trim();
+        if (trimmed is not null && Validator.CodePointLength(trimmed) > MaxReasonLength)
+            throw ApiException.Validation("reason", FieldErrorCodes.TooLong, $"Must be at most {MaxReasonLength} characters.");
+
+        await editor.DeleteAsync(messageId, me, trimmed, ct);
+        return Results.NoContent();
     }
 
     /// <summary>POST /conversations/{id}/messages – 201 nauja, 200 pakartotas clientRequestId.</summary>

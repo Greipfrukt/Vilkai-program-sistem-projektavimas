@@ -29,7 +29,9 @@ builder.Services.AddSingleton<IWorkspaceAccess, WorkspaceAccessClient>();
 builder.Services.AddSingleton<ISendRateLimiter, RedisSendRateLimiter>();
 builder.Services.AddScoped<ConversationGuard>();
 builder.Services.AddScoped<MessageReader>();
+builder.Services.AddScoped<MentionResolver>();
 builder.Services.AddScoped<MessageSender>();
+builder.Services.AddScoped<MessageEditor>();
 builder.Services.AddScoped<ConversationViews>();
 
 // R-05 – WebSocket ir gyvas fan-out.
