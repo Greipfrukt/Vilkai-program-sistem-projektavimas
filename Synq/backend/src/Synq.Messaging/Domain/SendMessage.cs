@@ -43,7 +43,13 @@ public sealed class MessageSender(
             return replay;
 
         if (await rateLimiter.TryAcquireAsync(senderId, ct) is { } retryAfter)
+        {
+            // Lygiagretūs to paties clientRequestId pakartojimai kiekvienas paima leidimą, nors žinutė sukuriama viena.
+            // Jei originalas jau įrašytas, pakartojimui grąžiname jį, o ne 429.
+            if (await FindReplayAsync(conversation.Id, command.ClientRequestId, senderId, ct) is { } committed)
+                return committed;
             throw new ApiException(ErrorCodes.RateLimited, retryAfterSeconds: retryAfter);
+        }
 
         var mentions = await FilterMembersAsync(conversation.WorkspaceId, Mentions.Parse(command.Text), ct);
 
