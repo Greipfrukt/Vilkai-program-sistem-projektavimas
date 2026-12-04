@@ -124,6 +124,23 @@ public sealed class ConversationsApiTests(InfrastructureFixture infra) : IAsyncL
     }
 
     [Fact]
+    public async Task Removal_already_projected_blocks_conversation_even_if_access_check_passed()
+    {
+        var alice = await _host.UserAsync("Alice");
+        var bob = await _host.UserAsync("Bob");
+        var carol = await _host.UserAsync("Carol");
+        var workspace = await _host.WorkspaceAsync(alice, bob, carol);
+
+        // Workspace atsakymas dar "senas" (leidžia), bet workspace.member-removed Messaging'e jau pritaikytas.
+        await _host.ApplyEventAsync(EventTypes.WorkspaceMemberRemoved, workspace, workspace, new MembershipChanged(carol, null, 100));
+
+        var response = await _host.ClientAs(alice).PostJsonAsync($"/api/v1/workspaces/{workspace}/conversations", new { participantUserIds = new[] { bob, carol } });
+        Assert.Equal(HttpStatusCode.UnprocessableEntity, response.StatusCode);
+        Assert.Equal("NOT_A_MEMBER", (await response.ReadErrorAsync()).Code);
+        Assert.False(await _host.WithDbAsync(db => db.Participants.AnyAsync(p => p.UserId == carol)));
+    }
+
+    [Fact]
     public async Task List_shows_my_conversations_with_unread_and_mentions()
     {
         var alice = await _host.UserAsync("Alice");

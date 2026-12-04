@@ -91,9 +91,43 @@ public static class ConversationsEndpoints
         if (directKey is not null && await FindDirectAsync(db, workspaceId, directKey, ct) is { } existing)
             return Results.Ok(await views.ToDtoAsync(existing, me, ct));
 
-        var now = time.UtcNowMs();
         var everyone = new List<Guid> { me };
         everyone.AddRange(others);
+
+        for (var attempt = 1; ; attempt++)
+        {
+            var conversation = await TryInsertAsync(db, outbox, time, workspaceId, type, directKey, me, everyone, ct);
+            if (conversation is not null)
+                return Results.Created($"/api/v1/conversations/{conversation.Id}", await views.ToDtoAsync(conversation, me, ct));
+
+            db.ChangeTracker.Clear();
+            // Abu vartotojai vienu metu kūrė tą patį DM – laimėjo kitas.
+            if (directKey is not null && await FindDirectAsync(db, workspaceId, directKey, ct) is { } winner)
+                return Results.Ok(await views.ToDtoAsync(winner, me, ct));
+            if (attempt == 3)
+                throw new InvalidOperationException("Conversation creation kept conflicting with membership changes.");
+        }
+    }
+
+    /// <summary>
+    /// Įrašo pokalbį. Workspace prieigos patikra ir įrašymas nėra viena transakcija, todėl tikriname ir narystės
+    /// projekciją: jei pašalinimas jau pritaikytas - 422 NOT_A_MEMBER. Narystės eilutės "paliečiamos" su concurrency
+    /// token, todėl lygiagretus pašalinimas arba palaukia mūsų (ir ištrina naujas dalyvio eilutes), arba mes gauname
+    /// konfliktą ir bandome dar kartą. null - konfliktas (DM unikalumas ar narystė), reikia bandyti iš naujo.
+    /// </summary>
+    private static async Task<Conversation?> TryInsertAsync(
+        MessagingDbContext db, OutboxWriter outbox, TimeProvider time, Guid workspaceId, ConversationType type, string? directKey,
+        Guid me, List<Guid> everyone, CancellationToken ct)
+    {
+        var members = await db.WorkspaceMembers
+            .Where(m => m.WorkspaceId == workspaceId && everyone.Contains(m.UserId))
+            .ToListAsync(ct);
+        if (members.Any(m => !m.Active))
+            throw new ApiException(ErrorCodes.NotAMember);
+        foreach (var member in members)
+            db.Entry(member).Property(m => m.MembershipVersion).IsModified = true;
+
+        var now = time.UtcNowMs();
         var conversation = new Conversation
         {
             Id = Guid.CreateVersion7(),
@@ -111,17 +145,16 @@ public static class ConversationsEndpoints
         try
         {
             await db.SaveChangesAsync(ct);
+            return conversation;
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            return null;
         }
         catch (DbUpdateException ex) when (directKey is not null && ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
-            // Abu vartotojai vienu metu kūrė tą patį DM – laimėjo kitas.
-            db.ChangeTracker.Clear();
-            if (await FindDirectAsync(db, workspaceId, directKey, ct) is { } winner)
-                return Results.Ok(await views.ToDtoAsync(winner, me, ct));
-            throw;
+            return null;
         }
-
-        return Results.Created($"/api/v1/conversations/{conversation.Id}", await views.ToDtoAsync(conversation, me, ct));
     }
 
     /// <summary>GET /conversations/{id} – su dalyviais; teisės kaip istorijai.</summary>
