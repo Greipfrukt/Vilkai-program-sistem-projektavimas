@@ -238,4 +238,26 @@ public sealed class ThreadsReactionsTests(InfrastructureFixture infra) : IAsyncL
             .Select(e => e.Counts.GetValueOrDefault("thumbs_up")).Order().ToList();
         Assert.Equal(Enumerable.Range(1, users - 1), removals);
     }
+
+    [Fact]
+    public async Task Concurrent_replies_count_every_reply_and_repeated_reaction_is_idempotent()
+    {
+        var (alice, bob, _, channel) = await SetupAsync();
+        var parent = (await SendAsync(alice, channel, "gija")).GetProperty("id").GetGuid();
+
+        const int replies = 15;
+        var responses = await Task.WhenAll(Enumerable.Range(0, replies)
+            .Select(i => PostAsync(i % 2 == 0 ? alice : bob, channel, $"atsakymas {i}", parent)));
+        Assert.All(responses, r => Assert.Equal(HttpStatusCode.Created, r.StatusCode));
+
+        var stored = await _host.WithDbAsync(db => db.Messages.AsNoTracking().SingleAsync(m => m.Id == parent));
+        Assert.Equal(replies, stored.ReplyCount);
+        Assert.NotNull(stored.LastReplyAtUtc);
+
+        // Ta pati reakcija lygiagrečiai kelis kartus: viena eilutė ir vienas įvykis.
+        var reacts = await Task.WhenAll(Enumerable.Range(0, 5).Select(_ => ReactAsync(bob, parent, "tada")));
+        Assert.All(reacts, r => Assert.Equal(HttpStatusCode.OK, r.StatusCode));
+        Assert.Equal(1, await _host.WithDbAsync(db => db.Reactions.CountAsync(r => r.MessageId == parent)));
+        Assert.Single(await ReactionEventsAsync(channel));
+    }
 }

@@ -129,20 +129,19 @@ public sealed class MessageSender(
 
     /// <summary>
     /// R-07: atsakymas gijoje – tėvinė žinutė turi būti to paties pokalbio, viršutinio lygio ir neištrinta, kitaip 422.
-    /// Tėvo eilutė užrakinama, todėl replyCount/lastReplyAtUtc atnaujinami toje pačioje transakcijoje be lenktynių
-    /// su trynimu.
+    /// replyCount/lastReplyAtUtc atnaujinami vienu EF ExecuteUpdate su tomis pačiomis sąlygomis: UPDATE užrakina tėvo
+    /// eilutę iki commit, todėl lygiagretūs atsakymai neprarasdami skaičiuoja, o lenktynėse su trynimu laimi tik vienas.
     /// </summary>
     private async Task AttachToThreadAsync(Guid conversationId, Guid parentId, DateTime now, CancellationToken ct)
     {
-        var parent = (await db.Messages
-            .FromSql($"SELECT * FROM messaging.messages WHERE id = {parentId} FOR UPDATE")
-            .ToListAsync(ct)).SingleOrDefault();
-        if (parent is null || parent.ConversationId != conversationId || parent.ParentMessageId is not null || parent.Deleted)
+        var attached = await db.Messages
+            .Where(m => m.Id == parentId && m.ConversationId == conversationId && m.ParentMessageId == null && !m.Deleted)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.ReplyCount, m => m.ReplyCount + 1)
+                .SetProperty(m => m.LastReplyAtUtc, now), ct);
+        if (attached == 0)
             throw ApiException.Validation("parentMessageId", FieldErrorCodes.NotAllowed,
                 "Must be a top-level, not deleted message in the same conversation.");
-
-        parent.ReplyCount++;
-        parent.LastReplyAtUtc = now;
     }
 
     private async Task<SendResult?> FindReplayAsync(Guid conversationId, Guid clientRequestId, Guid senderId, CancellationToken ct)
