@@ -69,6 +69,13 @@ public sealed class ProjectionHandler(ILogger<ProjectionHandler> logger)
         _ => Task.CompletedTask,
     };
 
+    /// <summary>
+    /// Kanalo įvykis atėjo anksčiau už channel.created (kitą instanciją ar pakartojimą). Neignoruojame - klaida,
+    /// kad DurableConsumer įvykį pakartotų po 1, 2, 4, 8, 16 s, kai kanalas jau bus sukurtas.
+    /// </summary>
+    private static InvalidOperationException ChannelNotProjectedYet(string eventType, Guid channelId) =>
+        new($"{eventType} for channel {channelId} arrived before channel.created; will retry.");
+
     private static Guid RequireWorkspace(EventEnvelope envelope) =>
         envelope.WorkspaceId ?? throw new InvalidOperationException($"{envelope.EventType} {envelope.EventId} has no workspaceId.");
 
@@ -130,6 +137,13 @@ public sealed class ProjectionHandler(ILogger<ProjectionHandler> logger)
             return;
         }
 
+        // Jei dalyvio įvykis kažkaip buvo pritaikytas anksčiau, jo versija svarbesnė už pradinį sąrašą
+        // (pvz. kūrėjas jau pašalintas) - tokių vartotojų iš sąrašo neatkuriame.
+        var alreadyVersioned = await db.ChannelMembershipVersions
+            .Where(v => v.ChannelId == payload.ChannelId)
+            .Select(v => v.UserId)
+            .ToListAsync(ct);
+
         db.Conversations.Add(new Conversation
         {
             Id = payload.ChannelId,
@@ -141,6 +155,7 @@ public sealed class ProjectionHandler(ILogger<ProjectionHandler> logger)
             CreatedAtUtc = occurredAtUtc,
             CreatedByUserId = payload.ParticipantUserIds.FirstOrDefault(),
             Participants = payload.ParticipantUserIds.Distinct()
+                .Except(alreadyVersioned)
                 .Select(id => new ConversationParticipant { UserId = id, JoinedAtUtc = occurredAtUtc })
                 .ToList(),
         });
@@ -148,12 +163,8 @@ public sealed class ProjectionHandler(ILogger<ProjectionHandler> logger)
 
     private async Task ApplyChannelUpdatedAsync(MessagingDbContext db, ChannelUpdated payload, CancellationToken ct)
     {
-        var conversation = await db.Conversations.FindAsync([payload.ChannelId], ct);
-        if (conversation is null)
-        {
-            logger.LogWarning("channel.updated for unknown channel {ChannelId} ignored", payload.ChannelId);
-            return;
-        }
+        var conversation = await db.Conversations.FindAsync([payload.ChannelId], ct)
+            ?? throw ChannelNotProjectedYet(EventTypes.ChannelUpdated, payload.ChannelId);
         if (payload.ChannelVersion <= conversation.ChannelVersion)
             return;
 
@@ -165,6 +176,9 @@ public sealed class ProjectionHandler(ILogger<ProjectionHandler> logger)
     private async Task ApplyParticipantAsync(
         MessagingDbContext db, ChannelParticipantChanged payload, bool added, DateTime occurredAtUtc, CancellationToken ct)
     {
+        if (!await db.Conversations.AnyAsync(c => c.Id == payload.ChannelId, ct))
+            throw ChannelNotProjectedYet(added ? EventTypes.ChannelParticipantAdded : EventTypes.ChannelParticipantRemoved, payload.ChannelId);
+
         var version = await db.ChannelMembershipVersions.FindAsync([payload.ChannelId, payload.UserId], ct);
         if (version is not null && payload.MembershipVersion <= version.Version)
             return;
@@ -191,11 +205,6 @@ public sealed class ProjectionHandler(ILogger<ProjectionHandler> logger)
             return;
         }
 
-        if (!await db.Conversations.AnyAsync(c => c.Id == payload.ChannelId, ct))
-        {
-            logger.LogWarning("channel.participant-added for unknown channel {ChannelId} ignored", payload.ChannelId);
-            return;
-        }
         db.Participants.Add(new ConversationParticipant
         {
             ConversationId = payload.ChannelId, UserId = payload.UserId, JoinedAtUtc = occurredAtUtc,

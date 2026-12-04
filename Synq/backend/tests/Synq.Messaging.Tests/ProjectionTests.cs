@@ -2,6 +2,7 @@ using Microsoft.EntityFrameworkCore;
 using Synq.Common.Contracts;
 using Synq.Common.Events;
 using Synq.Common.Events.Payloads;
+using Synq.Messaging.Data.Entities;
 using Synq.TestKit;
 
 namespace Synq.Messaging.Tests;
@@ -158,5 +159,54 @@ public sealed class ProjectionTests(InfrastructureFixture infra) : IAsyncLifetim
 
         Assert.Equal([alice], await _host.WithDbAsync(db => db.Participants.Where(p => p.ConversationId == channel).Select(p => p.UserId).ToListAsync()));
         Assert.Equal(3, await _host.WithDbAsync(db => db.ChannelMembershipVersions.Where(v => v.ChannelId == channel && v.UserId == bob).Select(v => v.Version).SingleAsync()));
+    }
+
+    // ---------------------------------------------------------------- įvykiai prieš channel.created
+
+    [Fact]
+    public async Task Channel_events_before_channel_created_fail_for_retry_and_apply_afterwards()
+    {
+        var workspace = Guid.NewGuid();
+        var alice = Guid.NewGuid();
+        var bob = Guid.NewGuid();
+        var channel = Guid.NewGuid();
+
+        // Kol kanalo nėra, įvykiai neužskaitomi - DurableConsumer juos pakartos.
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _host.ApplyEventAsync(EventTypes.ChannelUpdated, channel, workspace, new ChannelUpdated(channel, "random", false, 2)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _host.ApplyEventAsync(EventTypes.ChannelParticipantAdded, channel, workspace, new ChannelParticipantChanged(channel, bob, 1)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() =>
+            _host.ApplyEventAsync(EventTypes.ChannelParticipantRemoved, channel, workspace, new ChannelParticipantChanged(channel, alice, 2)));
+        Assert.False(await _host.WithDbAsync(db => db.ChannelMembershipVersions.AnyAsync(v => v.ChannelId == channel)));
+
+        await _host.ApplyEventAsync(EventTypes.ChannelCreated, channel, workspace, new ChannelCreated(channel, "general", ChannelVisibility.Public, [alice]));
+
+        // Pakartojimai jau pritaikomi.
+        await _host.ApplyEventAsync(EventTypes.ChannelUpdated, channel, workspace, new ChannelUpdated(channel, "random", false, 2));
+        await _host.ApplyEventAsync(EventTypes.ChannelParticipantAdded, channel, workspace, new ChannelParticipantChanged(channel, bob, 1));
+        await _host.ApplyEventAsync(EventTypes.ChannelParticipantRemoved, channel, workspace, new ChannelParticipantChanged(channel, alice, 2));
+
+        Assert.Equal("random", await _host.WithDbAsync(db => db.Conversations.Where(c => c.Id == channel).Select(c => c.Name).SingleAsync()));
+        Assert.Equal([bob], await _host.WithDbAsync(db => db.Participants.Where(p => p.ConversationId == channel).Select(p => p.UserId).ToListAsync()));
+    }
+
+    [Fact]
+    public async Task Channel_created_does_not_restore_participant_with_newer_version()
+    {
+        var workspace = Guid.NewGuid();
+        var creator = Guid.NewGuid();
+        var other = Guid.NewGuid();
+        var channel = Guid.NewGuid();
+        await _host.WithDbAsync(async db =>
+        {
+            db.ChannelMembershipVersions.Add(new ChannelMembershipVersion { ChannelId = channel, UserId = creator, Version = 2 });
+            await db.SaveChangesAsync();
+        });
+
+        await _host.ApplyEventAsync(EventTypes.ChannelCreated, channel, workspace,
+            new ChannelCreated(channel, "general", ChannelVisibility.Public, [creator, other]));
+
+        Assert.Equal([other], await _host.WithDbAsync(db => db.Participants.Where(p => p.ConversationId == channel).Select(p => p.UserId).ToListAsync()));
     }
 }
