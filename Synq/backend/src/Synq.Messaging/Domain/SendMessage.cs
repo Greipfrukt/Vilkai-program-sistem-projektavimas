@@ -81,6 +81,9 @@ public sealed class MessageSender(
                 .SetProperty(c => c.LastMessageAtUtc, now), ct);
         var conversation = await db.Conversations.AsNoTracking().SingleAsync(c => c.Id == conversationId, ct);
 
+        if (command.ParentMessageId is { } parentId)
+            await AttachToThreadAsync(conversationId, parentId, now, ct);
+
         var message = new Message
         {
             Id = Guid.CreateVersion7(),
@@ -95,7 +98,6 @@ public sealed class MessageSender(
             Mentions = mentions.Select(id => new MessageMention { UserId = id }).ToList(),
         };
         db.Messages.Add(message);
-
 
         var participantIds = await db.Participants
             .Where(p => p.ConversationId == conversationId && !p.ViaRole)
@@ -123,6 +125,23 @@ public sealed class MessageSender(
         await db.SaveChangesAsync(ct);
         await tx.CommitAsync(ct);
         return message;
+    }
+
+    /// <summary>
+    /// R-07: atsakymas gijoje – tėvinė žinutė turi būti to paties pokalbio, viršutinio lygio ir neištrinta, kitaip 422.
+    /// replyCount/lastReplyAtUtc atnaujinami vienu EF ExecuteUpdate su tomis pačiomis sąlygomis: UPDATE užrakina tėvo
+    /// eilutę iki commit, todėl lygiagretūs atsakymai neprarasdami skaičiuoja, o lenktynėse su trynimu laimi tik vienas.
+    /// </summary>
+    private async Task AttachToThreadAsync(Guid conversationId, Guid parentId, DateTime now, CancellationToken ct)
+    {
+        var attached = await db.Messages
+            .Where(m => m.Id == parentId && m.ConversationId == conversationId && m.ParentMessageId == null && !m.Deleted)
+            .ExecuteUpdateAsync(s => s
+                .SetProperty(m => m.ReplyCount, m => m.ReplyCount + 1)
+                .SetProperty(m => m.LastReplyAtUtc, now), ct);
+        if (attached == 0)
+            throw ApiException.Validation("parentMessageId", FieldErrorCodes.NotAllowed,
+                "Must be a top-level, not deleted message in the same conversation.");
     }
 
     private async Task<SendResult?> FindReplayAsync(Guid conversationId, Guid clientRequestId, Guid senderId, CancellationToken ct)

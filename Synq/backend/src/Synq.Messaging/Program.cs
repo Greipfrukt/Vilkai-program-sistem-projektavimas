@@ -32,6 +32,7 @@ builder.Services.AddScoped<MessageReader>();
 builder.Services.AddScoped<MentionResolver>();
 builder.Services.AddScoped<MessageSender>();
 builder.Services.AddScoped<MessageEditor>();
+builder.Services.AddScoped<ReactionService>();
 builder.Services.AddScoped<ConversationViews>();
 
 // R-05 – WebSocket ir gyvas fan-out.
@@ -59,6 +60,7 @@ app.UseSynqDefaults();
 app.UseWebSockets();
 app.MapConversationsEndpoints();
 app.MapMessagesEndpoints();
+app.MapReactionsEndpoints();
 app.MapReadCursorEndpoints();
 app.MapMessagingInternalEndpoints();
 app.MapWsEndpoint();
