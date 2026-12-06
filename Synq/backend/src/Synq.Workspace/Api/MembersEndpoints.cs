@@ -16,7 +16,8 @@ namespace Synq.Workspace.Api;
 
 /// <summary>
 /// GET /workspaces/{id}/members (FR-008), POST /workspaces/{id}/members – prisijungimas su kvietimu (FR-005).
-/// P-07 (2 sav.): PATCH/DELETE members/{userId}, ownership-transfers.
+/// PATCH/DELETE members/{userId}, POST ownership-transfers – rolės, šalinimas, išėjimas, perdavimas (P-07, FR-006, FR-007).
+/// Rolių ir narysčių keitimai vyksta užrakinus workspace eilutę (<see cref="WorkspaceGuard.LockWorkspaceAsync"/>).
 /// </summary>
 public static class MembersEndpoints
 {
@@ -38,6 +39,9 @@ public static class MembersEndpoints
         var members = app.MapGroup("/api/v1/workspaces/{workspaceId:guid}/members");
         members.MapGet("", List);
         members.MapPost("", Join);
+        members.MapPatch("/{userId:guid}", ChangeRole);
+        members.MapDelete("/{userId:guid}", Remove);
+        app.MapPost("/api/v1/workspaces/{workspaceId:guid}/ownership-transfers", TransferOwnership);
     }
 
     private static async Task<IResult> List(
@@ -149,5 +153,120 @@ public static class MembersEndpoints
         var displayName = await db.UserProfiles.Where(p => p.UserId == me).Select(p => p.DisplayName).FirstAsync(ct);
         return Results.Created((string?)null,
             new MemberDto(me, displayName, null, null, WorkspaceRole.Member, now));
+    }
+
+    /// <summary>Tik OWNER keičia MEMBER ↔ ADMINISTRATOR. OWNER reikšmė ar OWNER rolės keitimas → 422 USE_OWNERSHIP_TRANSFER.</summary>
+    private static async Task<IResult> ChangeRole(
+        Guid workspaceId, Guid userId, ChangeRoleRequest request, WorkspaceDbContext db, OutboxWriter outbox,
+        HttpContext http, CancellationToken ct)
+    {
+        var me = http.RequireUserId();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.LockWorkspaceAsync(workspaceId, ct);
+        var mine = await db.RequireMemberAsync(workspaceId, me, ct);
+        if (!AccessRules.IsOwner(mine.Role))
+            throw ApiException.Forbidden();
+
+        if (request.Role is not { } role)
+            throw ApiException.Validation("role", FieldErrorCodes.Required, "Role is required.");
+        var target = await db.Memberships.FirstOrDefaultAsync(m => m.WorkspaceId == workspaceId && m.UserId == userId, ct)
+            ?? throw ApiException.NotFound();
+        if (role == WorkspaceRole.Owner || target.Role == WorkspaceRole.Owner)
+            throw new ApiException(ErrorCodes.UseOwnershipTransfer);
+
+        if (target.Role != role)
+        {
+            target.Role = role;
+            var version = await db.NextMembershipVersionAsync(workspaceId, userId, ct);
+            outbox.Enqueue(db, EventTypes.WorkspaceRoleChanged, workspaceId, workspaceId, new MembershipChanged(userId, role, version));
+            await db.SaveChangesAsync(ct);
+        }
+        await tx.CommitAsync(ct);
+
+        var profile = await db.UserProfiles.AsNoTracking().FirstOrDefaultAsync(p => p.UserId == userId, ct);
+        return Results.Ok(new MemberDto(userId, profile?.DisplayName ?? WorkspaceGuard.UnknownUserName, null,
+            profile?.Email, target.Role, target.JoinedAtUtc));
+    }
+
+    /// <summary>
+    /// Išėjimas (savo userId) arba kito nario šalinimas. OWNER išeiti negali → 409 OWNER_MUST_TRANSFER.
+    /// Kartu ištrinami jo kanalų dalyvavimai, bet siunčiamas tik vienas workspace.member-removed –
+    /// Messaging pats atšaukia prieigą prie visų to workspace pokalbių (sutarta su Roku).
+    /// </summary>
+    private static async Task<IResult> Remove(
+        Guid workspaceId, Guid userId, WorkspaceDbContext db, OutboxWriter outbox, HttpContext http, CancellationToken ct)
+    {
+        var me = http.RequireUserId();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.LockWorkspaceAsync(workspaceId, ct);
+        var mine = await db.RequireMemberAsync(workspaceId, me, ct);
+        var target = await db.Memberships.FirstOrDefaultAsync(m => m.WorkspaceId == workspaceId && m.UserId == userId, ct)
+            ?? throw ApiException.NotFound();
+
+        if (userId == me)
+        {
+            if (AccessRules.IsOwner(mine.Role))
+                throw new ApiException(ErrorCodes.OwnerMustTransfer);
+        }
+        else if (!AccessRules.CanRemoveMember(mine.Role, target.Role))
+        {
+            throw ApiException.Forbidden();
+        }
+
+        db.Memberships.Remove(target);
+        await db.ChannelParticipants
+            .Where(p => p.UserId == userId && db.Channels.Any(c => c.Id == p.ChannelId && c.WorkspaceId == workspaceId))
+            .ExecuteDeleteAsync(ct);
+        var version = await db.NextMembershipVersionAsync(workspaceId, userId, ct);
+        outbox.Enqueue(db, EventTypes.WorkspaceMemberRemoved, workspaceId, workspaceId, new MembershipChanged(userId, null, version));
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        return Results.NoContent();
+    }
+
+    /// <summary>
+    /// Atomiškai: naujas narys tampa OWNER, buvęs OWNER – ADMINISTRATOR, workspace.ownerUserId atnaujinamas.
+    /// Du workspace.role-changed įvykiai (po vieną kiekvienam vartotojui) toje pačioje transakcijoje.
+    /// </summary>
+    private static async Task<IResult> TransferOwnership(
+        Guid workspaceId, TransferOwnershipRequest request, WorkspaceDbContext db, OutboxWriter outbox,
+        HttpContext http, CancellationToken ct)
+    {
+        var me = http.RequireUserId();
+        await using var tx = await db.Database.BeginTransactionAsync(ct);
+        await db.LockWorkspaceAsync(workspaceId, ct);
+        var mine = await db.RequireMemberAsync(workspaceId, me, ct);
+        if (!AccessRules.IsOwner(mine.Role))
+            throw ApiException.Forbidden();
+
+        if (request.NewOwnerUserId is not { } newOwnerId)
+            throw ApiException.Validation("newOwnerUserId", FieldErrorCodes.Required, "New owner is required.");
+        if (newOwnerId == me)
+            throw ApiException.Validation("newOwnerUserId", FieldErrorCodes.NotAllowed, "You already own this workspace.");
+
+        var members = await db.Memberships
+            .Where(m => m.WorkspaceId == workspaceId && (m.UserId == me || m.UserId == newOwnerId))
+            .ToListAsync(ct);
+        var newOwner = members.FirstOrDefault(m => m.UserId == newOwnerId) ?? throw new ApiException(ErrorCodes.NotAMember);
+        var previousOwner = members.Single(m => m.UserId == me);
+
+        newOwner.Role = WorkspaceRole.Owner;
+        previousOwner.Role = WorkspaceRole.Administrator;
+        var workspace = await db.Workspaces.FirstAsync(w => w.Id == workspaceId, ct);
+        workspace.OwnerUserId = newOwnerId;
+
+        foreach (var member in new[] { newOwner, previousOwner })
+        {
+            var version = await db.NextMembershipVersionAsync(workspaceId, member.UserId, ct);
+            outbox.Enqueue(db, EventTypes.WorkspaceRoleChanged, workspaceId, workspaceId,
+                new MembershipChanged(member.UserId, member.Role, version));
+        }
+        await db.SaveChangesAsync(ct);
+        await tx.CommitAsync(ct);
+
+        var memberCount = await db.Memberships.CountAsync(m => m.WorkspaceId == workspaceId, ct);
+        return Results.Created($"/api/v1/workspaces/{workspaceId}",
+            new WorkspaceDto(workspace.Id, workspace.Name, newOwnerId, WorkspaceRole.Administrator, memberCount, workspace.CreatedAtUtc));
     }
 }
