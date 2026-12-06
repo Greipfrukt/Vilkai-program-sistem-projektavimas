@@ -207,6 +207,191 @@ public sealed class WorkspaceApiTests(InfrastructureFixture infra) : IAsyncLifet
         Assert.Equal("CHANNEL_ARCHIVED", (await rename.ReadErrorAsync()).Code);
     }
 
+    private async Task<List<(string Type, Guid UserId, string? Role, long Version)>> EventsAsync(Guid workspaceId, params string[] types)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<WorkspaceDbContext>();
+        var rows = await db.Set<OutboxMessage>().Where(o => o.WorkspaceId == workspaceId && types.Contains(o.EventType))
+            .OrderBy(o => o.OccurredAtUtc).ThenBy(o => o.Id).ToListAsync();
+        return rows.Select(o =>
+        {
+            var payload = JsonDocument.Parse(o.Body).RootElement.GetProperty("payload");
+            return (o.EventType, payload.GetProperty("userId").GetGuid(),
+                payload.TryGetProperty("role", out var role) ? role.GetString() : null,
+                payload.GetProperty("membershipVersion").GetInt64());
+        }).ToList();
+    }
+
+    private static async Task<string?> RoleOfAsync(HttpClient client, Guid workspaceId, Guid userId)
+    {
+        var members = await (await client.GetAsync($"/api/v1/workspaces/{workspaceId}/members?limit=100")).ReadJsonAsync();
+        return members.GetProperty("items").EnumerateArray()
+            .Where(m => m.GetProperty("userId").GetGuid() == userId)
+            .Select(m => m.GetProperty("role").GetString()).SingleOrDefault();
+    }
+
+    [Fact]
+    public async Task Only_owner_changes_member_and_administrator_roles()
+    {
+        var alice = await UserAsync("Alice");
+        var workspaceId = await CreateWorkspaceAsync(alice.Client);
+        var bob = await AddMemberAsync(alice.Client, workspaceId, "Bob");
+        var carol = await AddMemberAsync(alice.Client, workspaceId, "Carol");
+        string Url(Guid userId) => $"/api/v1/workspaces/{workspaceId}/members/{userId}";
+
+        var promote = await alice.Client.PatchJsonAsync(Url(bob.Id), new { role = "ADMINISTRATOR" });
+        Assert.Equal(HttpStatusCode.OK, promote.StatusCode);
+        var promoted = await promote.ReadJsonAsync();
+        Assert.Equal(("ADMINISTRATOR", "Bob"), (promoted.GetProperty("role").GetString(), promoted.GetProperty("displayName").GetString()));
+
+        // Administratorius kitų rolių nekeičia – nei kito nario, nei savo.
+        Assert.Equal(HttpStatusCode.Forbidden, (await bob.Client.PatchJsonAsync(Url(carol.Id), new { role = "ADMINISTRATOR" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await bob.Client.PatchJsonAsync(Url(bob.Id), new { role = "MEMBER" })).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await carol.Client.PatchJsonAsync(Url(carol.Id), new { role = "ADMINISTRATOR" })).StatusCode);
+
+        // OWNER rolė – tik per ownership-transfers.
+        var toOwner = await alice.Client.PatchJsonAsync(Url(bob.Id), new { role = "OWNER" });
+        Assert.Equal((HttpStatusCode)422, toOwner.StatusCode);
+        Assert.Equal("USE_OWNERSHIP_TRANSFER", (await toOwner.ReadErrorAsync()).Code);
+        var demoteOwner = await alice.Client.PatchJsonAsync(Url(alice.Id), new { role = "MEMBER" });
+        Assert.Equal("USE_OWNERSHIP_TRANSFER", (await demoteOwner.ReadErrorAsync()).Code);
+
+        Assert.Equal(HttpStatusCode.NotFound, (await alice.Client.PatchJsonAsync(Url(Guid.NewGuid()), new { role = "MEMBER" })).StatusCode);
+        Assert.Equal((HttpStatusCode)422, (await alice.Client.PatchJsonAsync(Url(bob.Id), new { })).StatusCode);
+
+        // Ta pati rolė – 200 be naujo įvykio; grąžinimas į MEMBER – naujas įvykis su didesne versija.
+        Assert.Equal(HttpStatusCode.OK, (await alice.Client.PatchJsonAsync(Url(bob.Id), new { role = "ADMINISTRATOR" })).StatusCode);
+        Assert.Equal(HttpStatusCode.OK, (await alice.Client.PatchJsonAsync(Url(bob.Id), new { role = "MEMBER" })).StatusCode);
+        Assert.Equal("MEMBER", await RoleOfAsync(alice.Client, workspaceId, bob.Id));
+
+        var events = await EventsAsync(workspaceId, EventTypes.WorkspaceMemberAdded, EventTypes.WorkspaceRoleChanged);
+        var bobs = events.Where(e => e.UserId == bob.Id).ToList();
+        Assert.Equal([EventTypes.WorkspaceMemberAdded, EventTypes.WorkspaceRoleChanged, EventTypes.WorkspaceRoleChanged], bobs.Select(e => e.Type));
+        Assert.Equal(["MEMBER", "ADMINISTRATOR", "MEMBER"], bobs.Select(e => e.Role));
+        Assert.Equal([1L, 2L, 3L], bobs.Select(e => e.Version));
+    }
+
+    [Fact]
+    public async Task Removal_and_leaving_follow_role_rules()
+    {
+        var alice = await UserAsync("Alice");
+        var workspaceId = await CreateWorkspaceAsync(alice.Client);
+        var admin = await AddMemberAsync(alice.Client, workspaceId, "Admin");
+        var admin2 = await AddMemberAsync(alice.Client, workspaceId, "Admin2");
+        var member = await AddMemberAsync(alice.Client, workspaceId, "Member");
+        var member2 = await AddMemberAsync(alice.Client, workspaceId, "Member2");
+        var leaver = await AddMemberAsync(alice.Client, workspaceId, "Leaver");
+        string Url(Guid userId) => $"/api/v1/workspaces/{workspaceId}/members/{userId}";
+        await alice.Client.PatchJsonAsync(Url(admin.Id), new { role = "ADMINISTRATOR" });
+        await alice.Client.PatchJsonAsync(Url(admin2.Id), new { role = "ADMINISTRATOR" });
+
+        // MEMBER kitų nešalina; ADMINISTRATOR nešalina kito ADMINISTRATOR ir OWNER.
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.Client.DeleteAsync(Url(member2.Id))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.Client.DeleteAsync(Url(admin2.Id))).StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await admin.Client.DeleteAsync(Url(alice.Id))).StatusCode);
+
+        // OWNER išeiti negali.
+        var ownerLeaves = await alice.Client.DeleteAsync(Url(alice.Id));
+        Assert.Equal(HttpStatusCode.Conflict, ownerLeaves.StatusCode);
+        Assert.Equal("OWNER_MUST_TRANSFER", (await ownerLeaves.ReadErrorAsync()).Code);
+
+        // Leidžiami atvejai.
+        Assert.Equal(HttpStatusCode.NoContent, (await admin.Client.DeleteAsync(Url(member.Id))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await alice.Client.DeleteAsync(Url(admin2.Id))).StatusCode);
+        Assert.Equal(HttpStatusCode.NoContent, (await leaver.Client.DeleteAsync(Url(leaver.Id))).StatusCode);
+        Assert.Equal(HttpStatusCode.NotFound, (await alice.Client.DeleteAsync(Url(member.Id))).StatusCode);
+
+        // Pašalintas narys netenka prieigos.
+        Assert.Equal(HttpStatusCode.Forbidden, (await member.Client.GetAsync($"/api/v1/workspaces/{workspaceId}")).StatusCode);
+        var removed = (await EventsAsync(workspaceId, EventTypes.WorkspaceMemberRemoved)).Select(e => (e.UserId, e.Role)).ToList();
+        Assert.Equal([(member.Id, (string?)null), (admin2.Id, null), (leaver.Id, null)], removed);
+
+        var workspace = await (await alice.Client.GetAsync($"/api/v1/workspaces/{workspaceId}")).ReadJsonAsync();
+        Assert.Equal(3, workspace.GetProperty("memberCount").GetInt32());
+    }
+
+    [Fact]
+    public async Task Removed_member_loses_channels_and_rejoins_with_higher_version()
+    {
+        var alice = await UserAsync("Alice");
+        var workspaceId = await CreateWorkspaceAsync(alice.Client);
+        var bob = await AddMemberAsync(alice.Client, workspaceId, "Bob");
+        var secret = await (await alice.Client.PostJsonAsync($"/api/v1/workspaces/{workspaceId}/channels", new { name = "secret", visibility = "PRIVATE" })).ReadJsonAsync();
+        var secretId = secret.GetProperty("id").GetGuid();
+        Assert.Equal(HttpStatusCode.Created, (await alice.Client.PostJsonAsync($"/api/v1/channels/{secretId}/participants", new { userId = bob.Id })).StatusCode);
+
+        Assert.Equal(HttpStatusCode.NoContent, (await alice.Client.DeleteAsync($"/api/v1/workspaces/{workspaceId}/members/{bob.Id}")).StatusCode);
+
+        // Kanalų dalyvavimas ištrintas; atskirų channel.participant-removed nesiunčiame (Messaging remiasi member-removed).
+        await using (var scope = _factory.Services.CreateAsyncScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<WorkspaceDbContext>();
+            Assert.False(await db.ChannelParticipants.AnyAsync(p => p.UserId == bob.Id));
+            Assert.False(await db.Set<OutboxMessage>().AnyAsync(o => o.EventType == EventTypes.ChannelParticipantRemoved && o.WorkspaceId == workspaceId));
+        }
+
+        // Grįžus per naują kvietimą – privataus kanalo nemato, o narystės versija didesnė už pašalinimo.
+        var invitation = await (await alice.Client.PostJsonAsync($"/api/v1/workspaces/{workspaceId}/invitations",
+            new { email = await EmailOfAsync(bob.Id) })).ReadJsonAsync();
+        var rejoin = await bob.Client.PostJsonAsync($"/api/v1/workspaces/{workspaceId}/members",
+            new { invitationToken = invitation.GetProperty("link").GetString()!.Split('/').Last() });
+        Assert.Equal(HttpStatusCode.Created, rejoin.StatusCode);
+        Assert.Equal(HttpStatusCode.Forbidden, (await bob.Client.GetAsync($"/api/v1/channels/{secretId}")).StatusCode);
+
+        var bobs = (await EventsAsync(workspaceId, EventTypes.WorkspaceMemberAdded, EventTypes.WorkspaceMemberRemoved))
+            .Where(e => e.UserId == bob.Id).Select(e => (e.Type, e.Version)).ToList();
+        Assert.Equal([(EventTypes.WorkspaceMemberAdded, 1L), (EventTypes.WorkspaceMemberRemoved, 2L), (EventTypes.WorkspaceMemberAdded, 3L)], bobs);
+    }
+
+    private async Task<string> EmailOfAsync(Guid userId)
+    {
+        await using var scope = _factory.Services.CreateAsyncScope();
+        return await scope.ServiceProvider.GetRequiredService<WorkspaceDbContext>().UserProfiles
+            .Where(p => p.UserId == userId).Select(p => p.Email).SingleAsync();
+    }
+
+    [Fact]
+    public async Task Ownership_transfer_is_atomic_and_keeps_exactly_one_owner()
+    {
+        var alice = await UserAsync("Alice");
+        var outsider = await UserAsync("Outsider");
+        var workspaceId = await CreateWorkspaceAsync(alice.Client);
+        var bob = await AddMemberAsync(alice.Client, workspaceId, "Bob");
+        var carol = await AddMemberAsync(alice.Client, workspaceId, "Carol");
+        var url = $"/api/v1/workspaces/{workspaceId}/ownership-transfers";
+
+        Assert.Equal(HttpStatusCode.Forbidden, (await bob.Client.PostJsonAsync(url, new { newOwnerUserId = carol.Id })).StatusCode);
+        var notMember = await alice.Client.PostJsonAsync(url, new { newOwnerUserId = outsider.Id });
+        Assert.Equal((HttpStatusCode)422, notMember.StatusCode);
+        Assert.Equal("NOT_A_MEMBER", (await notMember.ReadErrorAsync()).Code);
+        Assert.Equal((HttpStatusCode)422, (await alice.Client.PostJsonAsync(url, new { newOwnerUserId = alice.Id })).StatusCode);
+
+        // Du perdavimai vienu metu – vienas laimi, antrasis jau nebe OWNER → 403.
+        var results = await Task.WhenAll(
+            alice.Client.PostJsonAsync(url, new { newOwnerUserId = bob.Id }),
+            alice.Client.PostJsonAsync(url, new { newOwnerUserId = carol.Id }));
+        Assert.Equal([HttpStatusCode.Created, HttpStatusCode.Forbidden], results.Select(r => r.StatusCode).Order());
+        var winner = results.Single(r => r.StatusCode == HttpStatusCode.Created);
+        var body = await winner.ReadJsonAsync();
+        var newOwnerId = body.GetProperty("ownerUserId").GetGuid();
+        Assert.Equal("ADMINISTRATOR", body.GetProperty("myRole").GetString());
+        Assert.Contains(newOwnerId, new[] { bob.Id, carol.Id });
+
+        var members = await (await alice.Client.GetAsync($"/api/v1/workspaces/{workspaceId}/members?limit=100")).ReadJsonAsync();
+        var owners = members.GetProperty("items").EnumerateArray().Where(m => m.GetProperty("role").GetString() == "OWNER")
+            .Select(m => m.GetProperty("userId").GetGuid()).ToList();
+        Assert.Equal([newOwnerId], owners);
+        Assert.Equal("ADMINISTRATOR", await RoleOfAsync(alice.Client, workspaceId, alice.Id));
+
+        // Buvęs OWNER dabar gali išeiti; naujas – ne.
+        Assert.Equal(HttpStatusCode.NoContent, (await alice.Client.DeleteAsync($"/api/v1/workspaces/{workspaceId}/members/{alice.Id}")).StatusCode);
+        var newOwnerClient = newOwnerId == bob.Id ? bob.Client : carol.Client;
+        Assert.Equal(HttpStatusCode.Conflict, (await newOwnerClient.DeleteAsync($"/api/v1/workspaces/{workspaceId}/members/{newOwnerId}")).StatusCode);
+
+        var roleEvents = (await EventsAsync(workspaceId, EventTypes.WorkspaceRoleChanged)).Select(e => (e.UserId, e.Role)).ToList();
+        Assert.Equal([(newOwnerId, "OWNER"), (alice.Id, "ADMINISTRATOR")], roleEvents);
+    }
+
     [Fact]
     public async Task Internal_access_answers_for_other_services_and_fails_closed()
     {

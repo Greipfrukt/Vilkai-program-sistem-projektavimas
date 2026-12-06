@@ -20,6 +20,18 @@ public class AccessRulesTests
         Assert.Equal(ownerOnly, AccessRules.IsAllowed(AccessRules.WorkspaceTransferOwnership, role, null));
     }
 
+    [Theory]
+    [InlineData(WorkspaceRole.Owner, WorkspaceRole.Administrator, true)]
+    [InlineData(WorkspaceRole.Owner, WorkspaceRole.Member, true)]
+    [InlineData(WorkspaceRole.Administrator, WorkspaceRole.Member, true)]
+    [InlineData(WorkspaceRole.Administrator, WorkspaceRole.Administrator, false)]
+    [InlineData(WorkspaceRole.Administrator, WorkspaceRole.Owner, false)]
+    [InlineData(WorkspaceRole.Member, WorkspaceRole.Member, false)]
+    [InlineData(WorkspaceRole.Member, WorkspaceRole.Owner, false)]
+    [InlineData(WorkspaceRole.Owner, WorkspaceRole.Owner, false)]
+    public void Removing_other_members(WorkspaceRole actor, WorkspaceRole target, bool allowed) =>
+        Assert.Equal(allowed, AccessRules.CanRemoveMember(actor, target));
+
     [Fact]
     public void Non_member_can_do_nothing()
     {

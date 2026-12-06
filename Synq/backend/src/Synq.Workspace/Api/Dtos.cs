@@ -23,6 +23,11 @@ public sealed record MemberDto(
 
 public sealed record JoinWorkspaceRequest(string? InvitationToken, Guid? InvitationId);
 
+/// <summary>yaml <c>ChangeRoleRequest</c>. OWNER → 422 USE_OWNERSHIP_TRANSFER.</summary>
+public sealed record ChangeRoleRequest(WorkspaceRole? Role);
+
+public sealed record TransferOwnershipRequest(Guid? NewOwnerUserId);
+
 public sealed record CreateInvitationRequest(string? Email);
 
 /// <summary>yaml <c>Invitation</c>.</summary>

@@ -26,6 +26,18 @@ public static class WorkspaceGuard
         throw await db.Workspaces.AnyAsync(w => w.Id == workspaceId, ct) ? ApiException.Forbidden() : ApiException.NotFound();
     }
 
+    /// <summary>
+    /// Užrakina workspace eilutę iki transakcijos pabaigos (SELECT … FOR UPDATE). Visi rolių ir narysčių pakeitimai
+    /// eina pro šį užraktą, todėl lygiagrečios operacijos (pvz. du perdavimai) vykdomos paeiliui ir OWNER visada lieka vienas.
+    /// </summary>
+    public static async Task LockWorkspaceAsync(this WorkspaceDbContext db, Guid workspaceId, CancellationToken ct)
+    {
+        var found = await db.Database.SqlQuery<Guid>(
+            $"SELECT id AS \"Value\" FROM workspace.workspaces WHERE id = {workspaceId} FOR UPDATE").ToListAsync(ct);
+        if (found.Count == 0)
+            throw ApiException.NotFound();
+    }
+
     public static async Task<Membership> RequireManagerAsync(this WorkspaceDbContext db, Guid workspaceId, Guid userId, CancellationToken ct)
     {
         var membership = await db.RequireMemberAsync(workspaceId, userId, ct);

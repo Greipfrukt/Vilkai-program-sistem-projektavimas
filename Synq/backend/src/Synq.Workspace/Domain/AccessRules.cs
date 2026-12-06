@@ -18,6 +18,8 @@ public sealed record ChannelAccess(bool IsParticipant, bool CanRead, bool CanWri
 /// manage-members            ✓      ✓      ✗        ✗   (kvietimai, MEMBER šalinimas)
 /// manage-administrators     ✓      ✗      ✗        ✗
 /// transfer-ownership        ✓      ✗      ✗        ✗
+/// šalinti MEMBER            ✓      ✓      ✗        ✗   (išeiti pats gali bet kas, išskyrus OWNER)
+/// šalinti ADMINISTRATOR     ✓      ✗      ✗        ✗
 /// channel.manage            ✓      ✓      ✗        ✗   (kurti, pervadinti, archyvuoti, privatūs dalyviai)
 /// channel.read  PUBLIC      ✓      ✓      ✓        ✗
 /// channel.read  PRIVATE     ✓      ✓    dalyvis    ✗
@@ -49,6 +51,18 @@ public static class AccessRules
     public static bool CanManageChannels(WorkspaceRole? role) => role?.IsManager() == true;
 
     public static bool IsOwner(WorkspaceRole? role) => role == WorkspaceRole.Owner;
+
+    /// <summary>
+    /// Ar <paramref name="actor"/> gali pašalinti kitą narį su role <paramref name="target"/> (FR-007).
+    /// OWNER šalinamas niekada – jis gali tik perduoti nuosavybę.
+    /// </summary>
+    public static bool CanRemoveMember(WorkspaceRole actor, WorkspaceRole target) => (actor, target) switch
+    {
+        (_, WorkspaceRole.Owner) => false,
+        (WorkspaceRole.Owner, _) => true,
+        (WorkspaceRole.Administrator, WorkspaceRole.Member) => true,
+        _ => false,
+    };
 
     /// <summary>
     /// Viešą kanalą skaityti gali bet kuris narys (net neprisijungęs prie jo) – kad galėtų jį peržiūrėti kataloge.
