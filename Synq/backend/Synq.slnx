@@ -12,6 +12,7 @@
   <Folder Name="/tests/">
     <Project Path="tests/Synq.Auth.Tests/Synq.Auth.Tests.csproj" />
     <Project Path="tests/Synq.Common.Tests/Synq.Common.Tests.csproj" />
+    <Project Path="tests/Synq.Gateway.Tests/Synq.Gateway.Tests.csproj" />
     <Project Path="tests/Synq.Messaging.Tests/Synq.Messaging.Tests.csproj" />
     <Project Path="tests/Synq.Notification.Tests/Synq.Notification.Tests.csproj" />
     <Project Path="tests/Synq.Presence.Tests/Synq.Presence.Tests.csproj" />
