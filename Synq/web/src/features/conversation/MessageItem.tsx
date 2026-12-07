@@ -1,5 +1,6 @@
 import { Avatar } from '../../components/Avatar'
 import type { Message } from './history'
+import { MessageText } from './MessageText'
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -9,7 +10,9 @@ function formatFull(iso: string): string {
   return new Date(iso).toLocaleString()
 }
 
-function MessageBody({ message }: { message: Message }) {
+type TextContext = { names: Map<string, string>; myUserId: string }
+
+function MessageBody({ message, names, myUserId }: { message: Message } & TextContext) {
   if (message.deleted) {
     return (
       <p className="message__text message__text--muted">
@@ -20,10 +23,14 @@ function MessageBody({ message }: { message: Message }) {
   if (message.kind === 'SYSTEM') {
     return <p className="message__text message__text--muted">{message.text}</p>
   }
-  return <p className="message__text">{message.text}</p>
+  return (
+    <p className="message__text">
+      <MessageText text={message.text ?? ''} names={names} myUserId={myUserId} />
+    </p>
+  )
 }
 
-export function MessageItem({ message }: { message: Message }) {
+export function MessageItem({ message, names, myUserId }: { message: Message } & TextContext) {
   const edited = !message.deleted && message.editVersion > 0
   return (
     <li className="message">
@@ -40,7 +47,7 @@ export function MessageItem({ message }: { message: Message }) {
             </span>
           )}
         </div>
-        <MessageBody message={message} />
+        <MessageBody message={message} names={names} myUserId={myUserId} />
       </div>
     </li>
   )

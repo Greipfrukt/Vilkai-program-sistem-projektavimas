@@ -181,3 +181,50 @@
 .people-picker__row:hover {
   background: var(--c-surface);
 }
+
+.composer {
+  position: relative;
+}
+
+.mention-list {
+  position: absolute;
+  bottom: calc(100% + 4px);
+  left: 0;
+  z-index: 5;
+  min-width: 220px;
+  max-height: 240px;
+  margin: 0;
+  padding: 4px;
+  overflow-y: auto;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  background: var(--c-bg);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 12%);
+  list-style: none;
+}
+
+.mention-list__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 8px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.mention-list__item--active {
+  background: var(--c-accent-soft);
+}
+
+.mention {
+  padding: 0 2px;
+  border-radius: 3px;
+  background: var(--c-accent-soft);
+  color: var(--c-accent-hover);
+  font-weight: 500;
+}
+
+.mention--me {
+  background: #fff3c4;
+  color: var(--c-text);
+}

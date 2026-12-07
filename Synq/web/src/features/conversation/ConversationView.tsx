@@ -3,16 +3,17 @@ import { errorMessage } from '../../api/client'
 import { Button } from '../../components/Button'
 import { Alert, EmptyState } from '../../components/EmptyState'
 import { LoadingScreen, Spinner } from '../../components/Spinner'
+import { useCurrentUser } from '../auth/authContext'
 import { useChatScroll } from './chatScroll'
 import { Composer } from './Composer'
 import { setActiveConversation } from './conversations'
 import type { Message } from './history'
-import { useCurrentUser } from '../auth/authContext'
 import { MessageList } from './MessageList'
 import { useOutbox } from './outboxStore'
 import { PendingMessageItem } from './PendingMessageItem'
 import { useMessageHistory } from './queries'
 import { useMarkRead } from './useMarkRead'
+import { useMemberDirectory } from './useMemberDirectory'
 import './conversation.css'
 
 type Props = {
@@ -28,6 +29,7 @@ export function ConversationView({ workspaceId, conversationId, canWrite, compos
   const history = useMessageHistory(workspaceId, conversationId)
   const outbox = useOutbox(conversationId)
   const me = useCurrentUser()
+  const directory = useMemberDirectory(workspaceId)
   const messages = history.data ?? NO_MESSAGES
 
   const newestLoadedSeq = messages.length > 0 ? messages[messages.length - 1].seq : undefined
@@ -87,13 +89,14 @@ export function ConversationView({ workspaceId, conversationId, canWrite, compos
         {messages.length === 0 && outbox.entries.length === 0 ? (
           <EmptyState title="No messages yet">Be the first to say something.</EmptyState>
         ) : (
-          <MessageList messages={messages}>
+          <MessageList messages={messages} names={directory.names} myUserId={me.id}>
             {outbox.entries.map((entry) => (
               <PendingMessageItem
                 key={entry.request.clientRequestId}
                 entry={entry}
                 senderId={me.id}
                 senderName={me.displayName}
+                names={directory.names}
                 onRetry={() => outbox.retry(entry.request.clientRequestId)}
                 onDiscard={() => outbox.discard(entry.request.clientRequestId)}
               />
@@ -102,7 +105,7 @@ export function ConversationView({ workspaceId, conversationId, canWrite, compos
         )}
       </div>
       {canWrite && (
-        <Composer placeholder={composerPlaceholder} onSend={outbox.send} />
+        <Composer placeholder={composerPlaceholder} members={directory.members} onSend={outbox.send} />
       )}
     </div>
   )
