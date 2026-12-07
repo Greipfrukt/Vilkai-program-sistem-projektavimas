@@ -1,6 +1,8 @@
+import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Spinner } from '../../components/Spinner'
 import { unreadBadge, type Conversation } from './conversations'
+import { NewConversationDialog } from './NewConversationDialog'
 import { useConversations } from './queries'
 
 export function UnreadBadge({ conversation }: { conversation: Conversation | undefined }) {
@@ -22,11 +24,21 @@ export function UnreadBadge({ conversation }: { conversation: Conversation | und
 export function ConversationSidebarSection({ workspaceId }: { workspaceId: string }) {
   const { data, isPending, isError } = useConversations(workspaceId)
   const conversations = data?.items.filter((c) => c.type !== 'CHANNEL') ?? []
+  const [creating, setCreating] = useState(false)
 
   return (
     <div className="nav-section">
       <div className="nav-section__head">
         <span>Direct messages</span>
+        <button
+          type="button"
+          className="icon-btn"
+          title="New message"
+          aria-label="New message"
+          onClick={() => setCreating(true)}
+        >
+          +
+        </button>
       </div>
       {isPending && (
         <div style={{ padding: '4px 16px' }}>
@@ -50,6 +62,7 @@ export function ConversationSidebarSection({ workspaceId }: { workspaceId: strin
           <UnreadBadge conversation={c} />
         </NavLink>
       ))}
+      <NewConversationDialog workspaceId={workspaceId} open={creating} onClose={() => setCreating(false)} />
     </div>
   )
 }

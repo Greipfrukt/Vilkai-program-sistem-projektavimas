@@ -144,3 +144,40 @@
   gap: 4px;
   margin-top: 4px;
 }
+
+.picked {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.picked__chip {
+  padding: 2px 8px;
+  border: 1px solid var(--c-border);
+  border-radius: 12px;
+  background: var(--c-accent-soft);
+  color: var(--c-text);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+}
+
+.people-picker {
+  display: flex;
+  flex-direction: column;
+  max-height: 260px;
+  overflow-y: auto;
+}
+
+.people-picker__row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 5px 4px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+
+.people-picker__row:hover {
+  background: var(--c-surface);
+}

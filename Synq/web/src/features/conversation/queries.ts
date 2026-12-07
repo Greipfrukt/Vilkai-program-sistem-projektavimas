@@ -84,3 +84,20 @@ export function useSetReadCursor(workspaceId: string, conversationId: string) {
     },
   })
 }
+
+export function useCreateConversation(workspaceId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (participantUserIds: string[]) =>
+      call(
+        api.POST('/workspaces/{workspaceId}/conversations', {
+          params: { path: { workspaceId } },
+          body: { participantUserIds },
+        }),
+      ),
+    onSuccess: (conversation) => {
+      queryClient.setQueryData(conversationKeys.detail(workspaceId, conversation.id), conversation)
+      return queryClient.invalidateQueries({ queryKey: conversationKeys.list(workspaceId) })
+    },
+  })
+}
