@@ -38,6 +38,7 @@ public sealed class MessagingHost : IAsyncDisposable
         {
             services.AddSingleton<IWorkspaceAccess>(Access);
             services.AddSingleton<IPresenceClient>(Presence);
+            services.AddSingleton<ISessionCheck>(Sessions);
             if (!rateLimit)
                 services.AddSingleton<ISendRateLimiter, NoRateLimit>();
             configure?.Invoke(services);
@@ -48,6 +49,7 @@ public sealed class MessagingHost : IAsyncDisposable
     public WebApplicationFactory<Program> Factory { get; }
     public FakeWorkspaceAccess Access { get; } = new();
     public FakePresenceClient Presence { get; } = new();
+    public FakeSessionCheck Sessions { get; } = new();
 
     public HttpClient ClientAs(Guid userId, Guid? sessionId = null)
     {

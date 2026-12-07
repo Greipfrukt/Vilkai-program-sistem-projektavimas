@@ -64,6 +64,36 @@ public sealed class ConversationsApiTests(InfrastructureFixture infra) : IAsyncL
     }
 
     [Fact]
+    public async Task Removed_and_rejoined_member_can_write_to_the_existing_direct_conversation()
+    {
+        var alice = await _host.UserAsync("Alice");
+        var bob = await _host.UserAsync("Bob");
+        var workspace = await _host.WorkspaceAsync(alice, bob);
+        var dm = (await CreateAsync(_host.ClientAs(alice), workspace, HttpStatusCode.Created, bob)).GetProperty("id").GetGuid();
+        var first = await _host.ClientAs(alice).PostJsonAsync($"/api/v1/conversations/{dm}/messages", new { clientRequestId = Guid.NewGuid(), text = "Labas" });
+        Assert.Equal(HttpStatusCode.Created, first.StatusCode);
+
+        await _host.RemoveMemberAsync(workspace, bob);
+        await _host.AddMemberAsync(workspace, bob);
+
+        // Tas pats DM (200), Bob vėl dalyvis: gali rašyti, o sena žinutė jam ne „neperskaityta“.
+        var again = await CreateAsync(_host.ClientAs(bob), workspace, HttpStatusCode.OK, alice);
+        Assert.Equal(dm, again.GetProperty("id").GetGuid());
+        Assert.Equal(0, again.GetProperty("unreadCount").GetInt32());
+        var reply = await _host.ClientAs(bob).PostJsonAsync($"/api/v1/conversations/{dm}/messages", new { clientRequestId = Guid.NewGuid(), text = "Grįžau" });
+        Assert.Equal(HttpStatusCode.Created, reply.StatusCode);
+
+        // Pakartotinis kūrimas dublių nesukuria; conversation.created grįžusiam – kad WS jį prenumeruotų.
+        await CreateAsync(_host.ClientAs(alice), workspace, HttpStatusCode.OK, bob);
+        Assert.Equal(2, await _host.WithDbAsync(db => db.Participants.CountAsync(p => p.ConversationId == dm)));
+        var events = await OutboxAsync(dm, EventTypes.ConversationCreated);
+        Assert.Equal(2, events.Count);
+        var restored = events.Select(e => JsonSerializer.Deserialize<EventEnvelope>(e.Body, SynqJson.Options)!.PayloadAs<ConversationCreated>())
+            .OrderBy(p => p.ParticipantUserIds.Count).First();
+        Assert.Equal([bob], restored.ParticipantUserIds);
+    }
+
+    [Fact]
     public async Task Concurrent_direct_creation_returns_one_conversation()
     {
         var alice = await _host.UserAsync("Alice");
