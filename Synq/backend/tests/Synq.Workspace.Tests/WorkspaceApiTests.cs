@@ -212,7 +212,9 @@ public sealed class WorkspaceApiTests(InfrastructureFixture infra) : IAsyncLifet
         await using var scope = _factory.Services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<WorkspaceDbContext>();
         var rows = await db.Set<OutboxMessage>().Where(o => o.WorkspaceId == workspaceId && types.Contains(o.EventType))
-            .OrderBy(o => o.OccurredAtUtc).ThenBy(o => o.Id).ToListAsync();
+            .ToListAsync();
+        // Tvarka neapibrėžta: vienos transakcijos įvykių OccurredAtUtc sutampa, o Guid v7 toje pačioje milisekundėje atsitiktinis.
+        // Vieno vartotojo įvykiai rikiuojami pagal membershipVersion (garantuotai didėja), kiti lyginami nepriklausomai nuo tvarkos.
         return rows.Select(o =>
         {
             var payload = JsonDocument.Parse(o.Body).RootElement.GetProperty("payload");
@@ -265,7 +267,7 @@ public sealed class WorkspaceApiTests(InfrastructureFixture infra) : IAsyncLifet
         Assert.Equal("MEMBER", await RoleOfAsync(alice.Client, workspaceId, bob.Id));
 
         var events = await EventsAsync(workspaceId, EventTypes.WorkspaceMemberAdded, EventTypes.WorkspaceRoleChanged);
-        var bobs = events.Where(e => e.UserId == bob.Id).ToList();
+        var bobs = events.Where(e => e.UserId == bob.Id).OrderBy(e => e.Version).ToList();
         Assert.Equal([EventTypes.WorkspaceMemberAdded, EventTypes.WorkspaceRoleChanged, EventTypes.WorkspaceRoleChanged], bobs.Select(e => e.Type));
         Assert.Equal(["MEMBER", "ADMINISTRATOR", "MEMBER"], bobs.Select(e => e.Role));
         Assert.Equal([1L, 2L, 3L], bobs.Select(e => e.Version));
@@ -304,7 +306,8 @@ public sealed class WorkspaceApiTests(InfrastructureFixture infra) : IAsyncLifet
         // Pašalintas narys netenka prieigos.
         Assert.Equal(HttpStatusCode.Forbidden, (await member.Client.GetAsync($"/api/v1/workspaces/{workspaceId}")).StatusCode);
         var removed = (await EventsAsync(workspaceId, EventTypes.WorkspaceMemberRemoved)).Select(e => (e.UserId, e.Role)).ToList();
-        Assert.Equal([(member.Id, (string?)null), (admin2.Id, null), (leaver.Id, null)], removed);
+        Assert.Equal(new[] { member.Id, admin2.Id, leaver.Id }.Order(), removed.Select(r => r.UserId).Order());
+        Assert.All(removed, r => Assert.Null(r.Role));
 
         var workspace = await (await alice.Client.GetAsync($"/api/v1/workspaces/{workspaceId}")).ReadJsonAsync();
         Assert.Equal(3, workspace.GetProperty("memberCount").GetInt32());
@@ -339,7 +342,7 @@ public sealed class WorkspaceApiTests(InfrastructureFixture infra) : IAsyncLifet
         Assert.Equal(HttpStatusCode.Forbidden, (await bob.Client.GetAsync($"/api/v1/channels/{secretId}")).StatusCode);
 
         var bobs = (await EventsAsync(workspaceId, EventTypes.WorkspaceMemberAdded, EventTypes.WorkspaceMemberRemoved))
-            .Where(e => e.UserId == bob.Id).Select(e => (e.Type, e.Version)).ToList();
+            .Where(e => e.UserId == bob.Id).OrderBy(e => e.Version).Select(e => (e.Type, e.Version)).ToList();
         Assert.Equal([(EventTypes.WorkspaceMemberAdded, 1L), (EventTypes.WorkspaceMemberRemoved, 2L), (EventTypes.WorkspaceMemberAdded, 3L)], bobs);
     }
 
@@ -388,8 +391,8 @@ public sealed class WorkspaceApiTests(InfrastructureFixture infra) : IAsyncLifet
         var newOwnerClient = newOwnerId == bob.Id ? bob.Client : carol.Client;
         Assert.Equal(HttpStatusCode.Conflict, (await newOwnerClient.DeleteAsync($"/api/v1/workspaces/{workspaceId}/members/{newOwnerId}")).StatusCode);
 
-        var roleEvents = (await EventsAsync(workspaceId, EventTypes.WorkspaceRoleChanged)).Select(e => (e.UserId, e.Role)).ToList();
-        Assert.Equal([(newOwnerId, "OWNER"), (alice.Id, "ADMINISTRATOR")], roleEvents);
+        var roleEvents = (await EventsAsync(workspaceId, EventTypes.WorkspaceRoleChanged)).Select(e => (e.UserId, e.Role)).OrderBy(e => e.Role).ToList();
+        Assert.Equal([(alice.Id, "ADMINISTRATOR"), (newOwnerId, "OWNER")], roleEvents);
     }
 
     [Fact]
