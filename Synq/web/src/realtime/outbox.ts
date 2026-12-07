@@ -94,6 +94,13 @@ export class Outbox {
     }
   }
 
+  clear(): void {
+    if (this.entries.size > 0) {
+      this.entries.clear()
+      this.changed()
+    }
+  }
+
   list(conversationId: string): OutboxEntry[] {
     return [...this.entries.values()].filter((e) => e.conversationId === conversationId).map((e) => ({ ...e }))
   }

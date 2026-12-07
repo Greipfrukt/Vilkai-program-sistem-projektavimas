@@ -6,6 +6,8 @@ import { Button } from '../../components/Button'
 import { EmptyState } from '../../components/EmptyState'
 import { LoadingScreen } from '../../components/Spinner'
 import { AppLayout, Page } from '../../layout/AppLayout'
+import { ConnectionBanner } from '../../realtime/ConnectionBanner'
+import { useRealtimeWorkspace } from '../../realtime/realtimeContext'
 import { UserMenu } from '../auth/UserMenu'
 import { ChannelSidebarSection } from '../channels/ChannelSidebarSection'
 import { MyInvitationsList } from '../invitations/MyInvitations'
@@ -41,6 +43,7 @@ export function WorkspaceLayout() {
   const { workspaceId = '' } = useParams()
   const { data: workspace, error, isPending } = useWorkspace(workspaceId)
   const queryClient = useQueryClient()
+  useRealtimeWorkspace(workspaceId)
 
   // Perjungus workspace išmetami kito workspace kanalai, nariai ir t.t. –
   // jie nebus parodyti net trumpam ir nebus siunčiamos jų užklausos.
@@ -82,6 +85,7 @@ export function WorkspaceLayout() {
 
   return (
     <Shell sidebar={<WorkspaceSidebar workspace={workspace} />}>
+      <ConnectionBanner />
       <Outlet key={workspace.id} context={{ workspace } satisfies WorkspaceOutletContext} />
     </Shell>
   )

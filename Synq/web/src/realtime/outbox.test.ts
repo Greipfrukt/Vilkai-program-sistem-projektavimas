@@ -129,4 +129,13 @@ describe('Outbox', () => {
     outbox.requeueSending()
     expect(calls).toBe(0)
   })
+
+  it('clears every entry', () => {
+    const outbox = new Outbox(counterIds())
+    outbox.enqueue(A, { text: 'a' })
+    outbox.enqueue(B, { text: 'b' })
+    outbox.clear()
+    expect(outbox.list(A)).toEqual([])
+    expect(outbox.list(B)).toEqual([])
+  })
 })

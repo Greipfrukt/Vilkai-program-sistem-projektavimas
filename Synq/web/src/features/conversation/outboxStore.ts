@@ -40,6 +40,10 @@ function entriesOf(conversationId: string): OutboxEntry[] {
 
 const subscribe = (listener: () => void) => outbox.subscribe(listener)
 
+export function clearOutbox() {
+  outbox.clear()
+}
+
 export function useOutbox(conversationId: string) {
   const queryClient = useQueryClient()
   const entries = useSyncExternalStore(subscribe, () => entriesOf(conversationId))
