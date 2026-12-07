@@ -30,3 +30,11 @@ export function useMessageHistory(workspaceId: string, conversationId: string) {
 export function postMessage(conversationId: string, body: Schemas['SendMessageRequest']) {
   return call(api.POST('/conversations/{conversationId}/messages', { params: { path: { conversationId } }, body }))
 }
+
+export function fetchMessagesAfter(conversationId: string, afterSeq: number) {
+  return call(
+    api.GET('/conversations/{conversationId}/messages', {
+      params: { path: { conversationId }, query: { afterSeq, limit: 100, thread: 'all' } },
+    }),
+  )
+}

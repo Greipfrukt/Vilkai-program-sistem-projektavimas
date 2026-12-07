@@ -3,8 +3,11 @@ import {
   appendMessage,
   canSendText,
   flattenHistory,
+  markDeleted,
   messageTextLength,
+  newestSeq,
   olderPageParam,
+  replaceMessage,
   type HistoryData,
   type Message,
   type MessageSlice,
@@ -104,5 +107,55 @@ describe('message text', () => {
     [`  ${'x'.repeat(4000)}  `, true],
   ])('canSendText(%j) is %s', (text, expected) => {
     expect(canSendText(text)).toBe(expected)
+  })
+})
+
+describe('newestSeq', () => {
+  const data = (pages: MessageSlice[]): HistoryData => ({ pages, pageParams: pages.map(() => undefined) })
+
+  it('is undefined when the history is not loaded', () => {
+    expect(newestSeq(undefined)).toBeUndefined()
+  })
+
+  it('is 0 for an empty conversation', () => {
+    expect(newestSeq(data([slice([], false)]))).toBe(0)
+  })
+
+  it('is the highest seq across pages', () => {
+    expect(newestSeq(data([slice([1, 2], false), slice([3, 7], true)]))).toBe(7)
+  })
+})
+
+describe('replaceMessage', () => {
+  const data = (pages: MessageSlice[]): HistoryData => ({ pages, pageParams: pages.map(() => undefined) })
+
+  it('replaces a message with a newer edit', () => {
+    const before = data([slice([1, 2], false)])
+    const edited = { ...message(2), text: 'edited', editVersion: 1 }
+    expect(replaceMessage(before, edited)?.pages[0].items[1].text).toBe('edited')
+  })
+
+  it('ignores an older or equal edit', () => {
+    const before = data([slice([1, 2], false)])
+    expect(replaceMessage(before, { ...message(2), text: 'old' })).toBe(before)
+  })
+
+  it('ignores a message that is not loaded', () => {
+    const before = data([slice([1], false)])
+    expect(replaceMessage(before, { ...message(9), editVersion: 3 })).toBe(before)
+  })
+})
+
+describe('markDeleted', () => {
+  const data = (pages: MessageSlice[]): HistoryData => ({ pages, pageParams: pages.map(() => undefined) })
+
+  it('turns the message into a tombstone', () => {
+    const after = markDeleted(data([slice([1, 2], false)]), 'm-2', 'MODERATOR')
+    expect(after?.pages[0].items[1]).toMatchObject({ deleted: true, deletedBy: 'MODERATOR', text: null })
+  })
+
+  it('does nothing for an already deleted message', () => {
+    const before = markDeleted(data([slice([1], false)]), 'm-1', 'AUTHOR')
+    expect(markDeleted(before, 'm-1', 'AUTHOR')).toBe(before)
   })
 })

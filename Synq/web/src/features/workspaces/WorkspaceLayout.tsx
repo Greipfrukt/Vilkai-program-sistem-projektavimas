@@ -10,6 +10,7 @@ import { ConnectionBanner } from '../../realtime/ConnectionBanner'
 import { useRealtimeWorkspace } from '../../realtime/realtimeContext'
 import { UserMenu } from '../auth/UserMenu'
 import { ChannelSidebarSection } from '../channels/ChannelSidebarSection'
+import { useLiveMessages } from '../conversation/useLiveMessages'
 import { MyInvitationsList } from '../invitations/MyInvitations'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
 import { rememberWorkspace } from './lastWorkspace'
@@ -44,6 +45,7 @@ export function WorkspaceLayout() {
   const { data: workspace, error, isPending } = useWorkspace(workspaceId)
   const queryClient = useQueryClient()
   useRealtimeWorkspace(workspaceId)
+  useLiveMessages(workspaceId)
 
   // Perjungus workspace išmetami kito workspace kanalai, nariai ir t.t. –
   // jie nebus parodyti net trumpam ir nebus siunčiamos jų užklausos.
