@@ -1,0 +1,56 @@
+.conversation {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  min-height: 240px;
+}
+
+.message-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.message {
+  display: flex;
+  gap: 10px;
+  padding: 6px 8px;
+  border-radius: var(--radius-lg);
+}
+
+.message:hover {
+  background: var(--c-surface);
+}
+
+.message__main {
+  min-width: 0;
+}
+
+.message__header {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+}
+
+.message__sender {
+  font-weight: 600;
+}
+
+.message__time,
+.message__edited {
+  color: var(--c-text-muted);
+  font-size: 12px;
+}
+
+.message__text {
+  margin: 2px 0 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.message__text--muted {
+  color: var(--c-text-muted);
+  font-style: italic;
+}
