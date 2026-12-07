@@ -44,6 +44,10 @@ export function clearOutbox() {
   outbox.clear()
 }
 
+export function resendOutbox(queryClient: QueryClient) {
+  sendQueue(queryClient).kick()
+}
+
 export function useOutbox(conversationId: string) {
   const queryClient = useQueryClient()
   const entries = useSyncExternalStore(subscribe, () => entriesOf(conversationId))

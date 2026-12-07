@@ -37,6 +37,11 @@ export class LiveMessages {
     if (this.catchingUp.has(conversationId)) {
       return
     }
+    const newest = this.deps.newestSeq(conversationId)
+    if (newest === undefined) {
+      return
+    }
+    this.tracker.setLast(conversationId, newest)
     this.catchingUp.add(conversationId)
     try {
       let afterSeq = this.tracker.lastSeq(conversationId)

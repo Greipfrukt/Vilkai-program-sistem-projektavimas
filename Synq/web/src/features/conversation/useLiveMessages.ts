@@ -1,9 +1,19 @@
-import { useQueryClient } from '@tanstack/react-query'
+import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useMemo } from 'react'
 import { useRealtimeFrames } from '../../realtime/realtimeContext'
 import { appendMessage, markDeleted, newestSeq, replaceMessage, type HistoryData } from './history'
 import { LiveMessages } from './liveMessages'
+import { resendOutbox } from './outboxStore'
 import { conversationKeys, fetchMessagesAfter } from './queries'
+
+function loadedConversations(queryClient: QueryClient, workspaceId: string): string[] {
+  return queryClient
+    .getQueryCache()
+    .findAll({ queryKey: conversationKeys.all(workspaceId) })
+    .map((query) => query.queryKey)
+    .filter((key) => key.length === 5 && key[4] === 'messages')
+    .map((key) => String(key[3]))
+}
 
 export function useLiveMessages(workspaceId: string) {
   const queryClient = useQueryClient()
@@ -21,6 +31,14 @@ export function useLiveMessages(workspaceId: string) {
   useRealtimeFrames((frame) => {
     const key = (conversationId: string) => conversationKeys.messages(workspaceId, conversationId)
     switch (frame.type) {
+      case 'workspace.selected':
+        if (frame.payload.workspaceId === workspaceId) {
+          for (const conversationId of loadedConversations(queryClient, workspaceId)) {
+            void live.catchUp(conversationId)
+          }
+          resendOutbox(queryClient)
+        }
+        break
       case 'message.created':
         live.created(frame.payload)
         break

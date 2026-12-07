@@ -115,4 +115,25 @@ describe('LiveMessages', () => {
     await settle()
     expect(fetches).toEqual([5, 5])
   })
+
+  it('catches up from the newest loaded message after a reconnect', async () => {
+    const server = [4, 5, 6, 7].map((s) => message(s))
+    const { live, shown, fetches } = setup({ loaded: 5, server })
+    await live.catchUp(C)
+    expect(fetches).toEqual([5])
+    expect(shown).toEqual([6, 7])
+  })
+
+  it('skips catch-up for a conversation that is not loaded', async () => {
+    const { live, fetches } = setup({ loaded: undefined })
+    await live.catchUp(C)
+    expect(fetches).toEqual([])
+  })
+
+  it('does nothing new when nothing was missed', async () => {
+    const { live, shown, fetches } = setup({ loaded: 5, server: [message(5)] })
+    await live.catchUp(C)
+    expect(fetches).toEqual([5])
+    expect(shown).toEqual([])
+  })
 })
