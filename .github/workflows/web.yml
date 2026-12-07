@@ -23,4 +23,5 @@ jobs:
           cache-dependency-path: Synq/web/package-lock.json
       - run: npm ci
       - run: npm run lint
+      - run: npm test
       - run: npm run build
