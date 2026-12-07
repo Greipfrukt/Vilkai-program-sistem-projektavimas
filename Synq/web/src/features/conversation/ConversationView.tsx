@@ -7,11 +7,12 @@ import { useChatScroll } from './chatScroll'
 import { Composer } from './Composer'
 import { setActiveConversation } from './conversations'
 import type { Message } from './history'
-import { MessageList } from './MessageList'
 import { useCurrentUser } from '../auth/authContext'
+import { MessageList } from './MessageList'
 import { useOutbox } from './outboxStore'
 import { PendingMessageItem } from './PendingMessageItem'
 import { useMessageHistory } from './queries'
+import { useMarkRead } from './useMarkRead'
 import './conversation.css'
 
 type Props = {
@@ -27,12 +28,15 @@ export function ConversationView({ workspaceId, conversationId, canWrite, compos
   const history = useMessageHistory(workspaceId, conversationId)
   const outbox = useOutbox(conversationId)
   const me = useCurrentUser()
+  const messages = history.data ?? NO_MESSAGES
+
+  const newestLoadedSeq = messages.length > 0 ? messages[messages.length - 1].seq : undefined
+  useMarkRead(workspaceId, conversationId, history.isSuccess ? newestLoadedSeq : undefined)
 
   useEffect(() => {
     setActiveConversation(conversationId)
     return () => setActiveConversation(null)
   }, [conversationId])
-  const messages = history.data ?? NO_MESSAGES
 
   const loadOlder = () => {
     if (history.hasPreviousPage && !history.isFetchingPreviousPage && !history.isError) {

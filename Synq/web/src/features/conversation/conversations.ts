@@ -83,3 +83,9 @@ export function unreadBadge(conversation: Conversation | undefined): string | nu
   }
   return null
 }
+
+export function readCursorTarget(newestLoadedSeq: number | undefined, conversation: Conversation | undefined): number | null {
+  const target = Math.max(newestLoadedSeq ?? 0, conversation?.latestSeq ?? 0)
+  const alreadyRead = conversation?.lastReadSeq ?? 0
+  return target > alreadyRead ? target : null
+}

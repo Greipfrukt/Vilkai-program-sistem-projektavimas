@@ -3,6 +3,7 @@ import {
   applyNewMessage,
   applyReadState,
   hasConversation,
+  readCursorTarget,
   unreadBadge,
   type Conversation,
   type ConversationPage,
@@ -121,5 +122,22 @@ describe('hasConversation', () => {
     expect(hasConversation(page(conversation('a')), 'a')).toBe(true)
     expect(hasConversation(page(conversation('a')), 'b')).toBe(false)
     expect(hasConversation(undefined, 'a')).toBe(false)
+  })
+})
+
+describe('readCursorTarget', () => {
+  it('reads up to the newest known message', () => {
+    expect(readCursorTarget(7, conversation('a', { latestSeq: 9, lastReadSeq: 5 }))).toBe(9)
+    expect(readCursorTarget(10, conversation('a', { latestSeq: 9, lastReadSeq: 5 }))).toBe(10)
+  })
+
+  it('is null when everything is already read', () => {
+    expect(readCursorTarget(5, conversation('a', { latestSeq: 5, lastReadSeq: 5 }))).toBeNull()
+  })
+
+  it('works without the conversation in the list', () => {
+    expect(readCursorTarget(3, undefined)).toBe(3)
+    expect(readCursorTarget(0, undefined)).toBeNull()
+    expect(readCursorTarget(undefined, undefined)).toBeNull()
   })
 })

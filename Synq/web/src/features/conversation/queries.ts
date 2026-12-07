@@ -1,6 +1,6 @@
-import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, call, type Schemas } from '../../api/client'
-import type { ConversationPage } from './conversations'
+import { applyReadState, type ConversationPage } from './conversations'
 import { flattenHistory, HISTORY_PAGE_SIZE, olderPageParam } from './history'
 
 export const conversationKeys = {
@@ -64,5 +64,23 @@ export function useConversation(workspaceId: string, conversationId: string) {
       queryClient
         .getQueryData<ConversationPage>(conversationKeys.list(workspaceId))
         ?.items.find((c) => c.id === conversationId),
+  })
+}
+
+export function useSetReadCursor(workspaceId: string, conversationId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (lastReadSeq: number) =>
+      call(
+        api.PUT('/conversations/{conversationId}/read-cursor', {
+          params: { path: { conversationId } },
+          body: { lastReadSeq },
+        }),
+      ),
+    onSuccess: (state) => {
+      queryClient.setQueryData<ConversationPage>(conversationKeys.list(workspaceId), (page) =>
+        applyReadState(page, state),
+      )
+    },
   })
 }
