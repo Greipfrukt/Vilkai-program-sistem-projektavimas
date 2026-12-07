@@ -5,6 +5,21 @@
   min-height: 240px;
 }
 
+.conversation__scroll {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-anchor: none;
+}
+
+.conversation__top {
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 12px;
+  color: var(--c-text-muted);
+  font-size: 13px;
+}
+
 .message-list {
   display: flex;
   flex-direction: column;

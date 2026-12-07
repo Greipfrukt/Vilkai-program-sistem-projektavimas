@@ -88,7 +88,7 @@ export function ChannelPage() {
         </span>
       }
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minHeight: '100%' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, height: '100%' }}>
         {/* FR-019: archyvuotas kanalas – tik skaitymui */}
         {channel.archived && (
           <Alert kind="info">

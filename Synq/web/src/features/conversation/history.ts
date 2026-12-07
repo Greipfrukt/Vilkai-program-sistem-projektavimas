@@ -9,7 +9,8 @@ export function olderPageParam(oldestPage: MessageSlice): number | undefined {
   if (!oldestPage.hasMore || oldestPage.items.length === 0) {
     return undefined
   }
-  return oldestPage.items[0].seq
+  const oldestSeq = oldestPage.items[0].seq
+  return oldestSeq > 1 ? oldestSeq : undefined
 }
 
 export function flattenHistory(pages: MessageSlice[]): Message[] {

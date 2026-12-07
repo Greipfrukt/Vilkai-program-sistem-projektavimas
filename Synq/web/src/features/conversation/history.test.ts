@@ -31,6 +31,10 @@ describe('olderPageParam', () => {
     expect(olderPageParam(slice([1, 2, 3], false))).toBeUndefined()
   })
 
+  it('stops at seq 1 even if hasMore is true', () => {
+    expect(olderPageParam(slice([1, 2], true))).toBeUndefined()
+  })
+
   it('stops on an empty page', () => {
     expect(olderPageParam(slice([], true))).toBeUndefined()
   })
