@@ -1,5 +1,14 @@
 import { describe, expect, it } from 'vitest'
-import { flattenHistory, olderPageParam, type Message, type MessageSlice } from './history'
+import {
+  appendMessage,
+  canSendText,
+  flattenHistory,
+  messageTextLength,
+  olderPageParam,
+  type HistoryData,
+  type Message,
+  type MessageSlice,
+} from './history'
 
 function message(seq: number): Message {
   return {
@@ -48,5 +57,52 @@ describe('flattenHistory', () => {
 
   it('returns an empty list for no pages', () => {
     expect(flattenHistory([])).toEqual([])
+  })
+})
+
+describe('appendMessage', () => {
+  const data = (pages: MessageSlice[]): HistoryData => ({ pages, pageParams: pages.map(() => undefined) })
+  const seqs = (d: HistoryData | undefined) => d?.pages.map((p) => p.items.map((m) => m.seq))
+
+  it('adds the message to the newest page', () => {
+    const before = data([slice([1, 2], false), slice([3, 4], true)])
+    expect(seqs(appendMessage(before, message(5)))).toEqual([[1, 2], [3, 4, 5]])
+  })
+
+  it('keeps the newest page ordered by seq', () => {
+    const before = data([slice([3, 5], false)])
+    expect(seqs(appendMessage(before, message(4)))).toEqual([[3, 4, 5]])
+  })
+
+  it('returns the same data when the message is already there', () => {
+    const before = data([slice([1, 2], false)])
+    expect(appendMessage(before, message(2))).toBe(before)
+  })
+
+  it('does not change the original data', () => {
+    const before = data([slice([1], false)])
+    appendMessage(before, message(2))
+    expect(seqs(before)).toEqual([[1]])
+  })
+
+  it('leaves history that is not loaded yet alone', () => {
+    expect(appendMessage(undefined, message(1))).toBeUndefined()
+  })
+})
+
+describe('message text', () => {
+  it('counts characters after trimming', () => {
+    expect(messageTextLength('  hi  ')).toBe(2)
+  })
+
+  it.each([
+    ['', false],
+    ['   \n ', false],
+    ['hi', true],
+    ['x'.repeat(4000), true],
+    ['x'.repeat(4001), false],
+    [`  ${'x'.repeat(4000)}  `, true],
+  ])('canSendText(%j) is %s', (text, expected) => {
+    expect(canSendText(text)).toBe(expected)
   })
 })

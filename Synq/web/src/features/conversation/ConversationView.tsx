@@ -2,21 +2,27 @@ import { errorMessage } from '../../api/client'
 import { Button } from '../../components/Button'
 import { Alert, EmptyState } from '../../components/EmptyState'
 import { LoadingScreen, Spinner } from '../../components/Spinner'
+import { useToast } from '../../components/toastContext'
 import { useChatScroll } from './chatScroll'
+import { Composer } from './Composer'
 import type { Message } from './history'
 import { MessageList } from './MessageList'
-import { useMessageHistory } from './queries'
+import { useMessageHistory, useSendMessage } from './queries'
 import './conversation.css'
 
 type Props = {
   workspaceId: string
   conversationId: string
+  canWrite: boolean
+  composerPlaceholder: string
 }
 
 const NO_MESSAGES: Message[] = []
 
-export function ConversationView({ workspaceId, conversationId }: Props) {
+export function ConversationView({ workspaceId, conversationId, canWrite, composerPlaceholder }: Props) {
   const history = useMessageHistory(workspaceId, conversationId)
+  const send = useSendMessage(workspaceId, conversationId)
+  const toast = useToast()
   const messages = history.data ?? NO_MESSAGES
 
   const loadOlder = () => {
@@ -71,6 +77,13 @@ export function ConversationView({ workspaceId, conversationId }: Props) {
           <MessageList messages={messages} />
         )}
       </div>
+      {canWrite && (
+        <Composer
+          placeholder={composerPlaceholder}
+          sending={send.isPending}
+          onSend={(text, clear) => send.mutate(text, { onSuccess: clear, onError: (e) => toast.error(e) })}
+        />
+      )}
     </div>
   )
 }

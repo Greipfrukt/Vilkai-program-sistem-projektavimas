@@ -69,3 +69,54 @@
   color: var(--c-text-muted);
   font-style: italic;
 }
+
+.composer {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 8px;
+  padding: 8px 10px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  background: var(--c-bg);
+}
+
+.composer:focus-within {
+  border-color: var(--c-focus);
+}
+
+.composer__input {
+  width: 100%;
+  min-height: 24px;
+  max-height: 200px;
+  padding: 0;
+  border: 0;
+  outline: none;
+  resize: vertical;
+  font: inherit;
+  background: transparent;
+  color: var(--c-text);
+  field-sizing: content;
+}
+
+.composer__footer {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.composer__hint {
+  margin-right: auto;
+  color: var(--c-text-muted);
+  font-size: 12px;
+}
+
+.composer__count {
+  color: var(--c-text-muted);
+  font-size: 12px;
+}
+
+.composer__count--over {
+  color: var(--c-danger);
+  font-weight: 600;
+}

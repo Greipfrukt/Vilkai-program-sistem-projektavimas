@@ -1,6 +1,6 @@
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { api, call } from '../../api/client'
-import { flattenHistory, HISTORY_PAGE_SIZE, olderPageParam } from './history'
+import { appendMessage, flattenHistory, HISTORY_PAGE_SIZE, olderPageParam, type HistoryData } from './history'
 
 export const conversationKeys = {
   all: (workspaceId: string) => ['ws', workspaceId, 'conversations'] as const,
@@ -24,5 +24,23 @@ export function useMessageHistory(workspaceId: string, conversationId: string) {
     getPreviousPageParam: (oldestPage) => olderPageParam(oldestPage),
     getNextPageParam: () => undefined,
     select: (data) => flattenHistory(data.pages),
+  })
+}
+
+export function useSendMessage(workspaceId: string, conversationId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (text: string) =>
+      call(
+        api.POST('/conversations/{conversationId}/messages', {
+          params: { path: { conversationId } },
+          body: { clientRequestId: crypto.randomUUID(), text: text.trim() },
+        }),
+      ),
+    onSuccess: (message) => {
+      queryClient.setQueryData<HistoryData>(conversationKeys.messages(workspaceId, conversationId), (data) =>
+        appendMessage(data, message),
+      )
+    },
   })
 }

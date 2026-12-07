@@ -100,7 +100,12 @@ export function ChannelPage() {
         {canJoin && <Alert kind="info">You are previewing this channel. Join to post messages.</Alert>}
         {showPeople && <ParticipantsPanel workspaceId={workspace.id} channel={channel} />}
 
-        <ConversationView workspaceId={workspace.id} conversationId={channel.id} />
+        <ConversationView
+          workspaceId={workspace.id}
+          conversationId={channel.id}
+          canWrite={channel.myAccess.canWrite && !channel.archived}
+          composerPlaceholder={`Message #${channel.name}`}
+        />
       </div>
       {channel.myAccess.canManage && (
         <ChannelSettingsDialog
