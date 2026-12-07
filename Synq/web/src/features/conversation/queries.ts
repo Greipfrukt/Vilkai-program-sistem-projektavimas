@@ -1,9 +1,13 @@
-import { useInfiniteQuery } from '@tanstack/react-query'
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, call, type Schemas } from '../../api/client'
+import type { ConversationPage } from './conversations'
 import { flattenHistory, HISTORY_PAGE_SIZE, olderPageParam } from './history'
 
 export const conversationKeys = {
   all: (workspaceId: string) => ['ws', workspaceId, 'conversations'] as const,
+  list: (workspaceId: string) => ['ws', workspaceId, 'conversations', 'list'] as const,
+  detail: (workspaceId: string, conversationId: string) =>
+    ['ws', workspaceId, 'conversations', conversationId, 'detail'] as const,
   messages: (workspaceId: string, conversationId: string) =>
     ['ws', workspaceId, 'conversations', conversationId, 'messages'] as const,
 }
@@ -37,4 +41,28 @@ export function fetchMessagesAfter(conversationId: string, afterSeq: number) {
       params: { path: { conversationId }, query: { afterSeq, limit: 100, thread: 'all' } },
     }),
   )
+}
+
+export function useConversations(workspaceId: string) {
+  return useQuery({
+    queryKey: conversationKeys.list(workspaceId),
+    queryFn: () =>
+      call(
+        api.GET('/workspaces/{workspaceId}/conversations', {
+          params: { path: { workspaceId }, query: { limit: 100 } },
+        }),
+      ),
+  })
+}
+
+export function useConversation(workspaceId: string, conversationId: string) {
+  const queryClient = useQueryClient()
+  return useQuery({
+    queryKey: conversationKeys.detail(workspaceId, conversationId),
+    queryFn: () => call(api.GET('/conversations/{conversationId}', { params: { path: { conversationId } } })),
+    placeholderData: () =>
+      queryClient
+        .getQueryData<ConversationPage>(conversationKeys.list(workspaceId))
+        ?.items.find((c) => c.id === conversationId),
+  })
 }

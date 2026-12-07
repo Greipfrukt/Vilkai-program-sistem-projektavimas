@@ -1,9 +1,11 @@
+import { useEffect } from 'react'
 import { errorMessage } from '../../api/client'
 import { Button } from '../../components/Button'
 import { Alert, EmptyState } from '../../components/EmptyState'
 import { LoadingScreen, Spinner } from '../../components/Spinner'
 import { useChatScroll } from './chatScroll'
 import { Composer } from './Composer'
+import { setActiveConversation } from './conversations'
 import type { Message } from './history'
 import { MessageList } from './MessageList'
 import { useCurrentUser } from '../auth/authContext'
@@ -25,6 +27,11 @@ export function ConversationView({ workspaceId, conversationId, canWrite, compos
   const history = useMessageHistory(workspaceId, conversationId)
   const outbox = useOutbox(conversationId)
   const me = useCurrentUser()
+
+  useEffect(() => {
+    setActiveConversation(conversationId)
+    return () => setActiveConversation(null)
+  }, [conversationId])
   const messages = history.data ?? NO_MESSAGES
 
   const loadOlder = () => {

@@ -10,6 +10,7 @@ import { ConnectionBanner } from '../../realtime/ConnectionBanner'
 import { useRealtimeWorkspace } from '../../realtime/realtimeContext'
 import { UserMenu } from '../auth/UserMenu'
 import { ChannelSidebarSection } from '../channels/ChannelSidebarSection'
+import { ConversationSidebarSection } from '../conversation/ConversationSidebarSection'
 import { useLiveMessages } from '../conversation/useLiveMessages'
 import { MyInvitationsList } from '../invitations/MyInvitations'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
@@ -127,7 +128,7 @@ function WorkspaceSidebar({ workspace }: { workspace: Workspace }) {
           )}
         </div>
         <ChannelSidebarSection workspace={workspace} />
-        {/* A-04: pokalbių sąrašas (Artūras) */}
+        <ConversationSidebarSection workspaceId={workspace.id} />
       </div>
     </>
   )
