@@ -57,12 +57,19 @@ public static class HealthSetup
             return connection.IsOpen ? HealthCheckResult.Healthy() : HealthCheckResult.Degraded("Connection is recovering");
         }), HealthStatus.Degraded, [ReadyTag], BrokerCheckTimeout));
 
-    public static IHealthChecksBuilder AddRedisCheck(this IHealthChecksBuilder builder) =>
-        builder.Add(new HealthCheckRegistration(Redis, sp => new DelegateHealthCheck(async _ =>
+    /// <param name="failureStatus">
+    /// Unhealthy (numatyta) - be Redis servisas neveikia. Degraded - Redis tik pagalbinis (pvz. Messaging siuntimo
+    /// limitas veikia "fail open"), todėl jo gedimas rodomas kaip DOWN, bet ready lieka 200. Tokiu atveju patikra
+    /// trumpesnė už gateway 2 s limitą, kad pakibęs Redis neišmestų sveikos instancijos iš balansavimo.
+    /// </param>
+    public static IHealthChecksBuilder AddRedisCheck(this IHealthChecksBuilder builder, HealthStatus failureStatus = HealthStatus.Unhealthy) =>
+        builder.Add(new HealthCheckRegistration(Redis, sp => new DelegateHealthCheck(async ct =>
         {
-            await sp.GetRequiredService<IConnectionMultiplexer>().GetDatabase().PingAsync();
+            // Pirmas multiplexer'io gavimas jungiasi sinchroniškai, o PingAsync nepriima atšaukimo, todėl laukimą
+            // nutraukiam patys - kitaip pakibęs Redis sulaikytų visą /health/ready ilgiau už gateway limitą.
+            await Task.Run(() => sp.GetRequiredService<IConnectionMultiplexer>().GetDatabase().PingAsync(), ct).WaitAsync(ct);
             return HealthCheckResult.Healthy();
-        }), HealthStatus.Unhealthy, [ReadyTag], CheckTimeout));
+        }), failureStatus, [ReadyTag], failureStatus == HealthStatus.Unhealthy ? CheckTimeout : BrokerCheckTimeout));
 
     public static IEndpointRouteBuilder MapSynqHealth(this IEndpointRouteBuilder endpoints)
     {
