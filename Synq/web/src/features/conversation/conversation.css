@@ -120,3 +120,27 @@
   color: var(--c-danger);
   font-weight: 600;
 }
+
+.message--pending .message__text {
+  color: var(--c-text-muted);
+}
+
+.message--failed .message__text {
+  color: var(--c-text);
+}
+
+.message__status {
+  color: var(--c-text-muted);
+  font-size: 12px;
+}
+
+.message--failed .message__status {
+  color: var(--c-danger);
+  font-weight: 600;
+}
+
+.message__actions {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+}

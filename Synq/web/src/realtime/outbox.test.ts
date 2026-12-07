@@ -93,4 +93,40 @@ describe('Outbox', () => {
     entry.status = 'failed'
     expect(outbox.list(A)[0].status).toBe('pending')
   })
+
+  it('resets attempts when the user retries', () => {
+    const outbox = new Outbox(counterIds())
+    outbox.enqueue(A, { text: 'hi' })
+    outbox.next()
+    outbox.fail('id-1', false)
+    outbox.retry('id-1')
+    expect(outbox.next()?.attempts).toBe(1)
+  })
+
+  it('notifies listeners and bumps the version on every change', () => {
+    const outbox = new Outbox(counterIds())
+    let calls = 0
+    const unsubscribe = outbox.subscribe(() => calls++)
+    outbox.enqueue(A, { text: 'hi' })
+    outbox.next()
+    outbox.fail('id-1', false)
+    outbox.retry('id-1')
+    outbox.discard('id-1')
+    expect(calls).toBe(5)
+    expect(outbox.version).toBe(5)
+    unsubscribe()
+    outbox.enqueue(A, { text: 'again' })
+    expect(calls).toBe(5)
+  })
+
+  it('does not notify when nothing changed', () => {
+    const outbox = new Outbox(counterIds())
+    let calls = 0
+    outbox.subscribe(() => calls++)
+    outbox.next()
+    outbox.ack('missing')
+    outbox.discard('missing')
+    outbox.requeueSending()
+    expect(calls).toBe(0)
+  })
 })

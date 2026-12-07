@@ -2,12 +2,14 @@ import { errorMessage } from '../../api/client'
 import { Button } from '../../components/Button'
 import { Alert, EmptyState } from '../../components/EmptyState'
 import { LoadingScreen, Spinner } from '../../components/Spinner'
-import { useToast } from '../../components/toastContext'
 import { useChatScroll } from './chatScroll'
 import { Composer } from './Composer'
 import type { Message } from './history'
 import { MessageList } from './MessageList'
-import { useMessageHistory, useSendMessage } from './queries'
+import { useCurrentUser } from '../auth/authContext'
+import { useOutbox } from './outboxStore'
+import { PendingMessageItem } from './PendingMessageItem'
+import { useMessageHistory } from './queries'
 import './conversation.css'
 
 type Props = {
@@ -21,8 +23,8 @@ const NO_MESSAGES: Message[] = []
 
 export function ConversationView({ workspaceId, conversationId, canWrite, composerPlaceholder }: Props) {
   const history = useMessageHistory(workspaceId, conversationId)
-  const send = useSendMessage(workspaceId, conversationId)
-  const toast = useToast()
+  const outbox = useOutbox(conversationId)
+  const me = useCurrentUser()
   const messages = history.data ?? NO_MESSAGES
 
   const loadOlder = () => {
@@ -71,18 +73,25 @@ export function ConversationView({ workspaceId, conversationId, canWrite, compos
         {!history.hasPreviousPage && messages.length > 0 && (
           <div className="conversation__top">This is the beginning of the conversation.</div>
         )}
-        {messages.length === 0 ? (
+        {messages.length === 0 && outbox.entries.length === 0 ? (
           <EmptyState title="No messages yet">Be the first to say something.</EmptyState>
         ) : (
-          <MessageList messages={messages} />
+          <MessageList messages={messages}>
+            {outbox.entries.map((entry) => (
+              <PendingMessageItem
+                key={entry.request.clientRequestId}
+                entry={entry}
+                senderId={me.id}
+                senderName={me.displayName}
+                onRetry={() => outbox.retry(entry.request.clientRequestId)}
+                onDiscard={() => outbox.discard(entry.request.clientRequestId)}
+              />
+            ))}
+          </MessageList>
         )}
       </div>
       {canWrite && (
-        <Composer
-          placeholder={composerPlaceholder}
-          sending={send.isPending}
-          onSend={(text, clear) => send.mutate(text, { onSuccess: clear, onError: (e) => toast.error(e) })}
-        />
+        <Composer placeholder={composerPlaceholder} onSend={outbox.send} />
       )}
     </div>
   )

@@ -6,20 +6,20 @@ const SHOW_COUNT_FROM = MESSAGE_MAX_LENGTH - 500
 
 type Props = {
   placeholder: string
-  sending: boolean
-  onSend: (text: string, clear: () => void) => void
+  onSend: (text: string) => void
 }
 
-export function Composer({ placeholder, sending, onSend }: Props) {
+export function Composer({ placeholder, onSend }: Props) {
   const [text, setText] = useState('')
   const countId = useId()
   const length = messageTextLength(text)
   const tooLong = length > MESSAGE_MAX_LENGTH
-  const canSend = canSendText(text) && !sending
+  const canSend = canSendText(text)
 
   const send = () => {
     if (canSend) {
-      onSend(text, () => setText(''))
+      onSend(text)
+      setText('')
     }
   }
 
@@ -55,7 +55,7 @@ export function Composer({ placeholder, sending, onSend }: Props) {
             {length} / {MESSAGE_MAX_LENGTH}
           </span>
         )}
-        <Button type="submit" size="sm" disabled={!canSend} loading={sending}>
+        <Button type="submit" size="sm" disabled={!canSend}>
           Send
         </Button>
       </div>
