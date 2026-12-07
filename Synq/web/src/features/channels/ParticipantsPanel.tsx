@@ -8,6 +8,7 @@ import { Spinner } from '../../components/Spinner'
 import { SelectField } from '../../components/TextField'
 import { useToast } from '../../components/toastContext'
 import { useCurrentUser } from '../auth/authContext'
+import { useOnlineUsers } from '../presence/queries'
 import { useMembers } from '../workspaces/queries'
 import { useChannelParticipants, useJoinChannel, useRemoveParticipant, type Channel } from './queries'
 
@@ -15,6 +16,7 @@ import { useChannelParticipants, useJoinChannel, useRemoveParticipant, type Chan
 export function ParticipantsPanel({ workspaceId, channel }: { workspaceId: string; channel: Channel }) {
   const me = useCurrentUser()
   const { data, error, isPending } = useChannelParticipants(workspaceId, channel.id)
+  const online = useOnlineUsers(workspaceId)
   const remove = useRemoveParticipant(workspaceId, channel.id)
   const toast = useToast()
   const navigate = useNavigate()
@@ -49,7 +51,7 @@ export function ParticipantsPanel({ workspaceId, channel }: { workspaceId: strin
             const busy = remove.isPending && remove.variables === p.userId
             return (
               <li key={p.userId} className="participant-row">
-                <Avatar name={p.displayName} colorKey={p.userId} size={28} />
+                <Avatar name={p.displayName} colorKey={p.userId} size={28} online={online.has(p.userId)} />
                 <span className="participant-row__name">
                   {p.displayName}
                   {isMe && <span className="muted"> (you)</span>}

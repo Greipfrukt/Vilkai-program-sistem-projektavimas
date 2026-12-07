@@ -10,6 +10,7 @@ import { SelectField, TextField } from '../../components/TextField'
 import { useDebouncedValue } from '../../components/useDebouncedValue'
 import { Page } from '../../layout/AppLayout'
 import { keys, ROLE_LABEL, useMembers, type MemberSort, type WorkspaceRole } from './queries'
+import { useOnlineUsers } from '../presence/queries'
 import type { WorkspaceOutletContext } from './WorkspaceLayout'
 
 const PAGE_SIZE = 50
@@ -24,6 +25,7 @@ const SORT_OPTIONS: { value: MemberSort; label: string }[] = [
 /** /w/:workspaceId/members – narių sąrašas su paieška, rolės filtru ir rikiavimu (FR-008). */
 export function MembersPage() {
   const { workspace } = useOutletContext<WorkspaceOutletContext>()
+  const online = useOnlineUsers(workspace.id)
   const [search, setSearch] = useState('')
   const [role, setRole] = useState<WorkspaceRole | ''>('')
   const [sort, setSort] = useState<MemberSort>('displayName')
@@ -107,7 +109,7 @@ export function MembersPage() {
           <ul className="member-list" aria-busy={isFetching}>
             {data.items.map((m) => (
               <li key={m.userId} className="member-row">
-                <Avatar name={m.displayName} colorKey={m.userId} size={36} />
+                <Avatar name={m.displayName} colorKey={m.userId} size={36} online={online.has(m.userId)} />
                 <div style={{ minWidth: 0 }}>
                   <div className="member-row__name">{m.displayName}</div>
                   {/* El. paštas ateina tik savininkui ir administratoriams */}

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Spinner } from '../../components/Spinner'
+import { useCurrentUser } from '../auth/authContext'
+import { useOnlineUsers } from '../presence/queries'
 import { unreadBadge, type Conversation } from './conversations'
 import { NewConversationDialog } from './NewConversationDialog'
 import { useConversations } from './queries'
@@ -25,6 +27,10 @@ export function ConversationSidebarSection({ workspaceId }: { workspaceId: strin
   const { data, isPending, isError } = useConversations(workspaceId)
   const conversations = data?.items.filter((c) => c.type !== 'CHANNEL') ?? []
   const [creating, setCreating] = useState(false)
+  const me = useCurrentUser()
+  const online = useOnlineUsers(workspaceId)
+  const otherIsOnline = (c: Conversation) =>
+    c.type === 'DIRECT' && (c.participants ?? []).some((p) => p.userId !== me.id && online.has(p.userId))
 
   return (
     <div className="nav-section">
@@ -53,9 +59,15 @@ export function ConversationSidebarSection({ workspaceId }: { workspaceId: strin
           to={`/w/${workspaceId}/d/${c.id}`}
           className={`nav-item${c.unreadCount > 0 ? ' nav-item--unread' : ''}`}
         >
-          <span className="nav-item__icon" aria-hidden>
-            {c.type === 'GROUP' ? '⋯' : '●'}
-          </span>
+          {c.type === 'GROUP' ? (
+            <span className="nav-item__icon" aria-hidden>
+              ⋯
+            </span>
+          ) : (
+            <span className="nav-item__icon" aria-label={otherIsOnline(c) ? 'Online' : 'Offline'}>
+              <span className={`presence-dot${otherIsOnline(c) ? ' presence-dot--online' : ''}`} />
+            </span>
+          )}
           <span className="nav-item__label" title={c.name}>
             {c.name}
           </span>

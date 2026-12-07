@@ -223,3 +223,16 @@
 .nav-badge--mention {
   background: var(--c-danger);
 }
+
+.presence-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid #9aa1ad;
+  border-radius: 50%;
+}
+
+.presence-dot--online {
+  border-color: var(--c-online);
+  background: var(--c-online);
+}
