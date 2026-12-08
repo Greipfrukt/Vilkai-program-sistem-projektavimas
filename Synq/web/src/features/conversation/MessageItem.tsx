@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useRef, useState } from 'react'
 import { ApiError, errorMessage } from '../../api/client'
 import { Avatar } from '../../components/Avatar'
 import { Button } from '../../components/Button'
 import { Composer } from './Composer'
 import { DeleteMessageDialog } from './DeleteMessageDialog'
+import { EmojiPicker } from './EmojiPicker'
 import type { Message } from './history'
 import { decodeMentions, type MentionTarget } from './mentions'
 import { messagePermissions, type ConversationRights } from './messagePermissions'
@@ -101,12 +102,28 @@ function MessageEditor({ message, names, actions, onDone }: { message: Message; 
 export function MessageItem({ message, names, myUserId, actions }: Props) {
   const [editing, setEditing] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [picking, setPicking] = useState(false)
+  const reactButton = useRef<HTMLButtonElement>(null)
   const edited = !message.deleted && message.editVersion > 0
   const { canEdit, deleteAs } = actions
     ? messagePermissions(message, myUserId, actions.rights)
     : { canEdit: false, deleteAs: null }
   const showEditor = editing && canEdit
-  const showToolbar = !showEditor && (canEdit || deleteAs !== null)
+  const canReact = (actions?.rights.canWrite ?? false) && !message.deleted && message.kind === 'USER'
+  const showToolbar = !showEditor && (canReact || canEdit || deleteAs !== null)
+
+  const closePicker = (returnFocus: boolean) => {
+    setPicking(false)
+    if (returnFocus) {
+      reactButton.current?.focus()
+    }
+  }
+
+  const pick = (emoji: string) => {
+    const mine = message.reactions.some((r) => r.emoji === emoji && r.reactedByMe)
+    actions?.react({ message, emoji, add: !mine })
+    closePicker(true)
+  }
 
   return (
     <li className="message">
@@ -137,7 +154,20 @@ export function MessageItem({ message, names, myUserId, actions }: Props) {
         )}
       </div>
       {showToolbar && (
-        <div className="message__toolbar">
+        <div className={`message__toolbar${picking ? ' message__toolbar--open' : ''}`}>
+          {canReact && (
+            <Button
+              ref={reactButton}
+              variant="ghost"
+              size="sm"
+              aria-label="Add reaction"
+              aria-haspopup="dialog"
+              aria-expanded={picking}
+              onClick={() => setPicking((open) => !open)}
+            >
+              React
+            </Button>
+          )}
           {canEdit && (
             <Button variant="ghost" size="sm" aria-label="Edit message" onClick={() => setEditing(true)}>
               Edit
@@ -152,6 +182,14 @@ export function MessageItem({ message, names, myUserId, actions }: Props) {
             >
               {deleteAs === 'MODERATOR' ? 'Remove' : 'Delete'}
             </Button>
+          )}
+          {picking && (
+            <EmojiPicker
+              mine={new Set(message.reactions.filter((r) => r.reactedByMe).map((r) => r.emoji))}
+              onPick={pick}
+              onClose={closePicker}
+              anchor={reactButton}
+            />
           )}
         </div>
       )}

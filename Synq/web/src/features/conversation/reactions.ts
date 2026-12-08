@@ -59,3 +59,22 @@ export function toggleReaction(reactions: ReactionSummary[], emoji: string, add:
   next[index] = { emoji, count: current.count - 1, reactedByMe: false }
   return next
 }
+
+export function gridMove(index: number, key: string, count: number, columns: number): number | null {
+  switch (key) {
+    case 'ArrowRight':
+      return Math.min(index + 1, count - 1)
+    case 'ArrowLeft':
+      return Math.max(index - 1, 0)
+    case 'ArrowDown':
+      return index + columns < count ? index + columns : index
+    case 'ArrowUp':
+      return index - columns >= 0 ? index - columns : index
+    case 'Home':
+      return 0
+    case 'End':
+      return count - 1
+    default:
+      return null
+  }
+}

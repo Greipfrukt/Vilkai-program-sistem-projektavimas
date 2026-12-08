@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { emojiGlyph, toggleReaction } from './reactions'
+import { emojiGlyph, gridMove, toggleReaction } from './reactions'
 
 describe('emojiGlyph', () => {
   it('maps known shortcodes and falls back to the code itself', () => {
@@ -38,5 +38,31 @@ describe('toggleReaction', () => {
     const list = [heart]
     expect(toggleReaction(list, 'heart', false)).toBe(list)
     expect(toggleReaction(list, 'fire', false)).toBe(list)
+  })
+})
+
+describe('gridMove', () => {
+  const move = (index: number, key: string) => gridMove(index, key, 20, 5)
+
+  it('moves left and right and stops at the ends', () => {
+    expect(move(3, 'ArrowRight')).toBe(4)
+    expect(move(19, 'ArrowRight')).toBe(19)
+    expect(move(0, 'ArrowLeft')).toBe(0)
+  })
+
+  it('moves by a whole row up and down and stays put at the edges', () => {
+    expect(move(2, 'ArrowDown')).toBe(7)
+    expect(move(17, 'ArrowDown')).toBe(17)
+    expect(move(7, 'ArrowUp')).toBe(2)
+    expect(move(2, 'ArrowUp')).toBe(2)
+  })
+
+  it('jumps to the first and last item', () => {
+    expect(move(9, 'Home')).toBe(0)
+    expect(move(9, 'End')).toBe(19)
+  })
+
+  it('ignores other keys', () => {
+    expect(move(9, 'a')).toBeNull()
   })
 })

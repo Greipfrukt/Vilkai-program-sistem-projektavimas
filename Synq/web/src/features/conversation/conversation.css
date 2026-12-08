@@ -313,3 +313,44 @@
 .reaction__count {
   font-variant-numeric: tabular-nums;
 }
+
+.message__toolbar--open {
+  display: flex;
+}
+
+.emoji-picker {
+  position: absolute;
+  top: calc(100% + 4px);
+  right: 0;
+  z-index: 10;
+  padding: 6px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  background: var(--c-bg);
+  box-shadow: 0 4px 16px rgb(0 0 0 / 0.12);
+}
+
+.emoji-picker__grid {
+  display: grid;
+  gap: 2px;
+}
+
+.emoji-picker__item {
+  width: 34px;
+  height: 34px;
+  border: 1px solid transparent;
+  border-radius: var(--radius);
+  background: none;
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+.emoji-picker__item:hover,
+.emoji-picker__item:focus-visible {
+  background: var(--c-surface-2);
+}
+
+.emoji-picker__item--mine {
+  border-color: var(--c-focus);
+}
