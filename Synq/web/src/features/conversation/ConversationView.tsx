@@ -12,7 +12,7 @@ import type { MessageActions } from './MessageItem'
 import { MessageList } from './MessageList'
 import { useOutbox } from './outboxStore'
 import { PendingMessageItem } from './PendingMessageItem'
-import { useEditMessage, useMessageHistory } from './queries'
+import { useDeleteMessage, useEditMessage, useMessageHistory } from './queries'
 import { useMarkRead } from './useMarkRead'
 import { useMemberDirectory } from './useMemberDirectory'
 import './conversation.css'
@@ -21,17 +21,25 @@ type Props = {
   workspaceId: string
   conversationId: string
   canWrite: boolean
+  canModerate?: boolean
   composerPlaceholder: string
 }
 
 const NO_MESSAGES: Message[] = []
 
-export function ConversationView({ workspaceId, conversationId, canWrite, composerPlaceholder }: Props) {
+export function ConversationView({
+  workspaceId,
+  conversationId,
+  canWrite,
+  canModerate = false,
+  composerPlaceholder,
+}: Props) {
   const history = useMessageHistory(workspaceId, conversationId)
   const outbox = useOutbox(conversationId)
   const me = useCurrentUser()
   const directory = useMemberDirectory(workspaceId)
   const editMessage = useEditMessage(workspaceId, conversationId)
+  const deleteMessage = useDeleteMessage(workspaceId, conversationId)
   const messages = history.data ?? NO_MESSAGES
 
   const newestLoadedSeq = messages.length > 0 ? messages[messages.length - 1].seq : undefined
@@ -50,9 +58,12 @@ export function ConversationView({ workspaceId, conversationId, canWrite, compos
 
   const scroll = useChatScroll(messages, (m) => m.id, loadOlder)
 
-  const actions: MessageActions | undefined = canWrite
-    ? { members: directory.members, edit: (message, text) => editMessage.mutateAsync({ message, text }) }
-    : undefined
+  const actions: MessageActions = {
+    members: directory.members,
+    rights: { canWrite, canModerate },
+    edit: (message, text) => editMessage.mutateAsync({ message, text }),
+    remove: (input) => deleteMessage.mutateAsync(input),
+  }
 
   if (history.isPending) {
     return <LoadingScreen label="Loading messages…" />

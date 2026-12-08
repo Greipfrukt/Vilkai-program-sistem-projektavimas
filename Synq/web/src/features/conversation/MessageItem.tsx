@@ -3,9 +3,12 @@ import { ApiError, errorMessage } from '../../api/client'
 import { Avatar } from '../../components/Avatar'
 import { Button } from '../../components/Button'
 import { Composer } from './Composer'
+import { DeleteMessageDialog } from './DeleteMessageDialog'
 import type { Message } from './history'
 import { decodeMentions, type MentionTarget } from './mentions'
+import { messagePermissions, type ConversationRights } from './messagePermissions'
 import { MessageText } from './MessageText'
+import type { DeleteMessageInput } from './queries'
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -17,7 +20,9 @@ function formatFull(iso: string): string {
 
 export type MessageActions = {
   members: MentionTarget[]
+  rights: ConversationRights
   edit: (message: Message, text: string) => Promise<unknown>
+  remove: (input: DeleteMessageInput) => Promise<unknown>
 }
 
 type TextContext = { names: Map<string, string>; myUserId: string }
@@ -93,9 +98,13 @@ function MessageEditor({ message, names, actions, onDone }: { message: Message; 
 
 export function MessageItem({ message, names, myUserId, actions }: Props) {
   const [editing, setEditing] = useState(false)
+  const [deleting, setDeleting] = useState(false)
   const edited = !message.deleted && message.editVersion > 0
-  const canEdit = actions !== undefined && message.kind === 'USER' && !message.deleted && message.sender.userId === myUserId
+  const { canEdit, deleteAs } = actions
+    ? messagePermissions(message, myUserId, actions.rights)
+    : { canEdit: false, deleteAs: null }
   const showEditor = editing && canEdit
+  const showToolbar = !showEditor && (canEdit || deleteAs !== null)
 
   return (
     <li className="message">
@@ -118,12 +127,34 @@ export function MessageItem({ message, names, myUserId, actions }: Props) {
           <MessageBody message={message} names={names} myUserId={myUserId} />
         )}
       </div>
-      {canEdit && !showEditor && (
+      {showToolbar && (
         <div className="message__toolbar">
-          <Button variant="ghost" size="sm" aria-label="Edit message" onClick={() => setEditing(true)}>
-            Edit
-          </Button>
+          {canEdit && (
+            <Button variant="ghost" size="sm" aria-label="Edit message" onClick={() => setEditing(true)}>
+              Edit
+            </Button>
+          )}
+          {deleteAs && (
+            <Button
+              variant="ghost"
+              size="sm"
+              aria-label={deleteAs === 'MODERATOR' ? 'Remove message' : 'Delete message'}
+              onClick={() => setDeleting(true)}
+            >
+              {deleteAs === 'MODERATOR' ? 'Remove' : 'Delete'}
+            </Button>
+          )}
         </div>
+      )}
+      {deleting && deleteAs && actions && (
+        <DeleteMessageDialog
+          message={message}
+          asModerator={deleteAs === 'MODERATOR'}
+          names={names}
+          myUserId={myUserId}
+          onConfirm={(reason) => actions.remove({ message, deletedBy: deleteAs, reason })}
+          onClose={() => setDeleting(false)}
+        />
       )}
     </li>
   )

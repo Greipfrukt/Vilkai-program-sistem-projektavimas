@@ -262,3 +262,14 @@
   color: var(--c-danger);
   font-size: 13px;
 }
+
+.delete-preview {
+  max-height: 120px;
+  margin: 12px 0;
+  padding: 8px 12px;
+  overflow-y: auto;
+  border-left: 3px solid var(--c-border);
+  background: var(--c-surface);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

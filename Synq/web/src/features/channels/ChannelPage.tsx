@@ -104,6 +104,7 @@ export function ChannelPage() {
           workspaceId={workspace.id}
           conversationId={channel.id}
           canWrite={channel.myAccess.canWrite && !channel.archived}
+          canModerate={channel.myAccess.canManage && channel.myAccess.canRead}
           composerPlaceholder={`Message #${channel.name}`}
         />
       </div>

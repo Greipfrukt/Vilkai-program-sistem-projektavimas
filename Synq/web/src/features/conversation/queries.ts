@@ -1,7 +1,15 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, call, type Schemas } from '../../api/client'
 import { applyReadState, type ConversationPage } from './conversations'
-import { flattenHistory, HISTORY_PAGE_SIZE, olderPageParam, replaceMessage, type HistoryData, type Message } from './history'
+import {
+  flattenHistory,
+  HISTORY_PAGE_SIZE,
+  markDeleted,
+  olderPageParam,
+  replaceMessage,
+  type HistoryData,
+  type Message,
+} from './history'
 
 export const conversationKeys = {
   all: (workspaceId: string) => ['ws', workspaceId, 'conversations'] as const,
@@ -124,6 +132,25 @@ export function useEditMessage(workspaceId: string, conversationId: string) {
           store(latest)
         }
       }
+    },
+  })
+}
+
+export type DeleteMessageInput = { message: Message; deletedBy: 'AUTHOR' | 'MODERATOR'; reason?: string }
+
+export function useDeleteMessage(workspaceId: string, conversationId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: ({ message, reason }: DeleteMessageInput) =>
+      call(
+        api.DELETE('/messages/{messageId}', {
+          params: { path: { messageId: message.id }, query: reason ? { reason } : {} },
+        }),
+      ),
+    onSuccess: (_result, { message, deletedBy }) => {
+      queryClient.setQueryData<HistoryData>(conversationKeys.messages(workspaceId, conversationId), (data) =>
+        markDeleted(data, message.id, deletedBy),
+      )
     },
   })
 }
