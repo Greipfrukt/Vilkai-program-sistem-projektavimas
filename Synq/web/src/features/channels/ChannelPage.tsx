@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate, useOutletContext, useParams } from 'react-router-dom'
+import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import { Button } from '../../components/Button'
 import { Alert, EmptyState } from '../../components/EmptyState'
@@ -7,6 +7,7 @@ import { LoadingScreen } from '../../components/Spinner'
 import { useToast } from '../../components/toastContext'
 import { Page } from '../../layout/AppLayout'
 import { useCurrentUser } from '../auth/authContext'
+import { ConversationView } from '../conversation/ConversationView'
 import type { WorkspaceOutletContext } from '../workspaces/WorkspaceLayout'
 import { ChannelSettingsDialog } from './ChannelSettingsDialog'
 import { ParticipantsPanel } from './ParticipantsPanel'
@@ -24,7 +25,6 @@ export function ChannelPage() {
   const join = useJoinChannel(workspace.id)
   const me = useCurrentUser()
   const toast = useToast()
-  const navigate = useNavigate()
   const [showPeople, setShowPeople] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
 
@@ -88,7 +88,7 @@ export function ChannelPage() {
         </span>
       }
     >
-      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, minHeight: '100%' }}>
+      <div style={{ display: 'flex', flexDirection: 'column', gap: 12, height: '100%' }}>
         {/* FR-019: archyvuotas kanalas – tik skaitymui */}
         {channel.archived && (
           <Alert kind="info">
@@ -100,16 +100,12 @@ export function ChannelPage() {
         {canJoin && <Alert kind="info">You are previewing this channel. Join to post messages.</Alert>}
         {showPeople && <ParticipantsPanel workspaceId={workspace.id} channel={channel} />}
 
-        {/* A-04 (Artūras): <ConversationView conversationId={channel.id} canWrite={channel.myAccess.canWrite} /> */}
-        <div className="channel-placeholder">
-          <div>
-            <strong>Messages will appear here</strong>
-            <p style={{ margin: '4px 0 12px' }}>The conversation view is part of A-04.</p>
-            <Button variant="ghost" size="sm" onClick={() => navigate(`/w/${workspace.id}/members`)}>
-              See workspace members
-            </Button>
-          </div>
-        </div>
+        <ConversationView
+          workspaceId={workspace.id}
+          conversationId={channel.id}
+          canWrite={channel.myAccess.canWrite && !channel.archived}
+          composerPlaceholder={`Message #${channel.name}`}
+        />
       </div>
       {channel.myAccess.canManage && (
         <ChannelSettingsDialog
