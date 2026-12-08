@@ -12,7 +12,9 @@ import {
   type HistoryData,
   type Message,
 } from './history'
+import { countedReplies } from './messageStore'
 import { toggleReaction } from './reactions'
+import { newerPageParam } from './threads'
 
 export const conversationKeys = {
   all: (workspaceId: string) => ['ws', workspaceId, 'conversations'] as const,
@@ -21,6 +23,8 @@ export const conversationKeys = {
     ['ws', workspaceId, 'conversations', conversationId, 'detail'] as const,
   messages: (workspaceId: string, conversationId: string) =>
     ['ws', workspaceId, 'conversations', conversationId, 'messages'] as const,
+  thread: (workspaceId: string, conversationId: string, rootId: string) =>
+    ['ws', workspaceId, 'conversations', conversationId, 'thread', rootId] as const,
 }
 
 export function useMessageHistory(workspaceId: string, conversationId: string) {
@@ -187,5 +191,23 @@ export function useToggleReaction(workspaceId: string, conversationId: string) {
       store(message.id, message.reactions)
       toast.error(error)
     },
+  })
+}
+
+export function useThreadReplies(workspaceId: string, conversationId: string, rootId: string) {
+  return useInfiniteQuery({
+    queryKey: conversationKeys.thread(workspaceId, conversationId, rootId),
+    queryFn: async ({ pageParam }) => {
+      const slice = await call(
+        api.GET('/messages/{messageId}/replies', {
+          params: { path: { messageId: rootId }, query: { afterSeq: pageParam, limit: 100 } },
+        }),
+      )
+      countedReplies.markKnown(slice.items)
+      return slice
+    },
+    initialPageParam: 0,
+    getNextPageParam: (newestPage, _pages, afterSeq) => newerPageParam(newestPage, afterSeq),
+    select: (data) => flattenHistory(data.pages),
   })
 }

@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, useState } from 'react'
 import { errorMessage } from '../../api/client'
 import { Button } from '../../components/Button'
 import { Alert, EmptyState } from '../../components/EmptyState'
@@ -13,6 +13,7 @@ import { MessageList } from './MessageList'
 import { useOutbox } from './outboxStore'
 import { PendingMessageItem } from './PendingMessageItem'
 import { useDeleteMessage, useEditMessage, useMessageHistory, useToggleReaction } from './queries'
+import { ThreadPanel } from './ThreadPanel'
 import { useMarkRead } from './useMarkRead'
 import { useMemberDirectory } from './useMemberDirectory'
 import './conversation.css'
@@ -42,6 +43,10 @@ export function ConversationView({
   const deleteMessage = useDeleteMessage(workspaceId, conversationId)
   const toggleReaction = useToggleReaction(workspaceId, conversationId)
   const messages = history.data ?? NO_MESSAGES
+  const [thread, setThread] = useState<{ conversationId: string; rootId: string } | null>(null)
+  const threadRoot =
+    thread && thread.conversationId === conversationId ? messages.find((m) => m.id === thread.rootId) : undefined
+  const mainPending = outbox.entries.filter((entry) => !entry.request.parentMessageId)
 
   const newestLoadedSeq = messages.length > 0 ? messages[messages.length - 1].seq : undefined
   useMarkRead(workspaceId, conversationId, history.isSuccess ? newestLoadedSeq : undefined)
@@ -66,6 +71,10 @@ export function ConversationView({
     remove: (input) => deleteMessage.mutateAsync(input),
     react: (input) => toggleReaction.mutate(input),
   }
+  const mainActions: MessageActions = {
+    ...actions,
+    openThread: (message) => setThread({ conversationId, rootId: message.id }),
+  }
 
   if (history.isPending) {
     return <LoadingScreen label="Loading messages…" />
@@ -85,46 +94,65 @@ export function ConversationView({
   }
 
   return (
-    <div className="conversation">
-      <div ref={scroll.ref} className="conversation__scroll" onScroll={scroll.onScroll}>
-        {history.isFetchingPreviousPage && (
-          <div className="conversation__top">
-            <Spinner label="Loading older messages" />
-          </div>
-        )}
-        {history.isFetchPreviousPageError && (
-          <div className="conversation__top">
-            <Alert>
-              {errorMessage(history.error)}{' '}
-              <Button variant="ghost" size="sm" onClick={() => history.fetchPreviousPage()}>
-                Try again
-              </Button>
-            </Alert>
-          </div>
-        )}
-        {!history.hasPreviousPage && messages.length > 0 && (
-          <div className="conversation__top">This is the beginning of the conversation.</div>
-        )}
-        {messages.length === 0 && outbox.entries.length === 0 ? (
-          <EmptyState title="No messages yet">Be the first to say something.</EmptyState>
-        ) : (
-          <MessageList messages={messages} names={directory.names} myUserId={me.id} actions={actions}>
-            {outbox.entries.map((entry) => (
-              <PendingMessageItem
-                key={entry.request.clientRequestId}
-                entry={entry}
-                senderId={me.id}
-                senderName={me.displayName}
-                names={directory.names}
-                onRetry={() => outbox.retry(entry.request.clientRequestId)}
-                onDiscard={() => outbox.discard(entry.request.clientRequestId)}
-              />
-            ))}
-          </MessageList>
+    <div className="conversation-layout">
+      <div className="conversation">
+        <div ref={scroll.ref} className="conversation__scroll" onScroll={scroll.onScroll}>
+          {history.isFetchingPreviousPage && (
+            <div className="conversation__top">
+              <Spinner label="Loading older messages" />
+            </div>
+          )}
+          {history.isFetchPreviousPageError && (
+            <div className="conversation__top">
+              <Alert>
+                {errorMessage(history.error)}{' '}
+                <Button variant="ghost" size="sm" onClick={() => history.fetchPreviousPage()}>
+                  Try again
+                </Button>
+              </Alert>
+            </div>
+          )}
+          {!history.hasPreviousPage && messages.length > 0 && (
+            <div className="conversation__top">This is the beginning of the conversation.</div>
+          )}
+          {messages.length === 0 && mainPending.length === 0 ? (
+            <EmptyState title="No messages yet">Be the first to say something.</EmptyState>
+          ) : (
+            <MessageList messages={messages} names={directory.names} myUserId={me.id} actions={mainActions}>
+              {mainPending.map((entry) => (
+                <PendingMessageItem
+                  key={entry.request.clientRequestId}
+                  entry={entry}
+                  senderId={me.id}
+                  senderName={me.displayName}
+                  names={directory.names}
+                  onRetry={() => outbox.retry(entry.request.clientRequestId)}
+                  onDiscard={() => outbox.discard(entry.request.clientRequestId)}
+                />
+              ))}
+            </MessageList>
+          )}
+        </div>
+        {canWrite && (
+          <Composer
+            placeholder={composerPlaceholder}
+            members={directory.members}
+            onSend={(text) => outbox.send(text)}
+          />
         )}
       </div>
-      {canWrite && (
-        <Composer placeholder={composerPlaceholder} members={directory.members} onSend={outbox.send} />
+      {threadRoot && (
+        <ThreadPanel
+          key={threadRoot.id}
+          workspaceId={workspaceId}
+          conversationId={conversationId}
+          root={threadRoot}
+          names={directory.names}
+          myUserId={me.id}
+          myName={me.displayName}
+          rootActions={actions}
+          onClose={() => setThread(null)}
+        />
       )}
     </div>
   )

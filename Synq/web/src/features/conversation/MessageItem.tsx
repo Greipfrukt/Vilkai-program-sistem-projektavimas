@@ -26,6 +26,7 @@ export type MessageActions = {
   edit: (message: Message, text: string) => Promise<unknown>
   remove: (input: DeleteMessageInput) => Promise<unknown>
   react: (input: ToggleReactionInput) => void
+  openThread?: (message: Message) => void
 }
 
 type TextContext = { names: Map<string, string>; myUserId: string }
@@ -110,7 +111,9 @@ export function MessageItem({ message, names, myUserId, actions }: Props) {
     : { canEdit: false, deleteAs: null }
   const showEditor = editing && canEdit
   const canReact = (actions?.rights.canWrite ?? false) && !message.deleted && message.kind === 'USER'
-  const showToolbar = !showEditor && (canReact || canEdit || deleteAs !== null)
+  const canOpenThread = actions?.openThread !== undefined && !message.parentMessageId && message.kind === 'USER'
+  const canReply = canOpenThread && canReact
+  const showToolbar = !showEditor && (canReact || canReply || canEdit || deleteAs !== null)
 
   const closePicker = (returnFocus: boolean) => {
     setPicking(false)
@@ -152,6 +155,14 @@ export function MessageItem({ message, names, myUserId, actions }: Props) {
             onToggle={(emoji, add) => actions?.react({ message, emoji, add })}
           />
         )}
+        {canOpenThread && message.replyCount > 0 && (
+          <button type="button" className="message__replies" onClick={() => actions?.openThread?.(message)}>
+            {message.replyCount === 1 ? '1 reply' : `${message.replyCount} replies`}
+            {message.lastReplyAtUtc && (
+              <span className="message__replies-time"> · last reply {formatTime(message.lastReplyAtUtc)}</span>
+            )}
+          </button>
+        )}
       </div>
       {showToolbar && (
         <div className={`message__toolbar${picking ? ' message__toolbar--open' : ''}`}>
@@ -166,6 +177,11 @@ export function MessageItem({ message, names, myUserId, actions }: Props) {
               onClick={() => setPicking((open) => !open)}
             >
               React
+            </Button>
+          )}
+          {canReply && (
+            <Button variant="ghost" size="sm" aria-label="Reply in thread" onClick={() => actions?.openThread?.(message)}>
+              Reply
             </Button>
           )}
           {canEdit && (

@@ -2,26 +2,17 @@ import { useQueryClient, type QueryClient } from '@tanstack/react-query'
 import { useMemo, useSyncExternalStore } from 'react'
 import { Outbox, type OutboxEntry } from '../../realtime/outbox'
 import { SendQueue } from '../../realtime/sendQueue'
-import { appendMessage, type HistoryData } from './history'
+import { storeMessage } from './messageStore'
 import { postMessage } from './queries'
 
 const outbox = new Outbox()
 let queue: SendQueue | null = null
 
-function isMessagesKeyOf(conversationId: string, key: readonly unknown[]): boolean {
-  return key[0] === 'ws' && key[2] === 'conversations' && key[3] === conversationId && key[4] === 'messages'
-}
-
 function sendQueue(queryClient: QueryClient): SendQueue {
   queue ??= new SendQueue({
     outbox,
     send: (entry) => postMessage(entry.conversationId, entry.request),
-    onSent: (entry, message) => {
-      queryClient.setQueriesData<HistoryData>(
-        { predicate: (query) => isMessagesKeyOf(entry.conversationId, query.queryKey) },
-        (data) => appendMessage(data, message),
-      )
-    },
+    onSent: (_entry, message) => storeMessage(queryClient, message),
   })
   return queue
 }
@@ -56,8 +47,8 @@ export function useOutbox(conversationId: string) {
     const kick = () => sendQueue(queryClient).kick()
     return {
       entries,
-      send: (text: string) => {
-        outbox.enqueue(conversationId, { text: text.trim() })
+      send: (text: string, parentMessageId?: string) => {
+        outbox.enqueue(conversationId, parentMessageId ? { text: text.trim(), parentMessageId } : { text: text.trim() })
         kick()
       },
       retry: (clientRequestId: string) => {
