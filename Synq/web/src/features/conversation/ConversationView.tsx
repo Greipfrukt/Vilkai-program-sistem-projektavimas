@@ -8,10 +8,11 @@ import { useChatScroll } from './chatScroll'
 import { Composer } from './Composer'
 import { setActiveConversation } from './conversations'
 import type { Message } from './history'
+import type { MessageActions } from './MessageItem'
 import { MessageList } from './MessageList'
 import { useOutbox } from './outboxStore'
 import { PendingMessageItem } from './PendingMessageItem'
-import { useMessageHistory } from './queries'
+import { useEditMessage, useMessageHistory } from './queries'
 import { useMarkRead } from './useMarkRead'
 import { useMemberDirectory } from './useMemberDirectory'
 import './conversation.css'
@@ -30,6 +31,7 @@ export function ConversationView({ workspaceId, conversationId, canWrite, compos
   const outbox = useOutbox(conversationId)
   const me = useCurrentUser()
   const directory = useMemberDirectory(workspaceId)
+  const editMessage = useEditMessage(workspaceId, conversationId)
   const messages = history.data ?? NO_MESSAGES
 
   const newestLoadedSeq = messages.length > 0 ? messages[messages.length - 1].seq : undefined
@@ -47,6 +49,10 @@ export function ConversationView({ workspaceId, conversationId, canWrite, compos
   }
 
   const scroll = useChatScroll(messages, (m) => m.id, loadOlder)
+
+  const actions: MessageActions | undefined = canWrite
+    ? { members: directory.members, edit: (message, text) => editMessage.mutateAsync({ message, text }) }
+    : undefined
 
   if (history.isPending) {
     return <LoadingScreen label="Loading messages…" />
@@ -89,7 +95,7 @@ export function ConversationView({ workspaceId, conversationId, canWrite, compos
         {messages.length === 0 && outbox.entries.length === 0 ? (
           <EmptyState title="No messages yet">Be the first to say something.</EmptyState>
         ) : (
-          <MessageList messages={messages} names={directory.names} myUserId={me.id}>
+          <MessageList messages={messages} names={directory.names} myUserId={me.id} actions={actions}>
             {outbox.entries.map((entry) => (
               <PendingMessageItem
                 key={entry.request.clientRequestId}

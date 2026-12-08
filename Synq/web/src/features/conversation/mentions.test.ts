@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { activeMentionQuery, encodeMentions, insertMention, parseMentions } from './mentions'
+import { activeMentionQuery, decodeMentions, encodeMentions, insertMention, parseMentions } from './mentions'
 
 const ANA = '0c4a1b3e-7f2d-4e8a-9b6c-1d2e3f4a5b6c'
 const ANA_MARIJA = '1d5b2c4f-8a3e-4f9b-8c7d-2e3f4a5b6c7d'
@@ -76,5 +76,35 @@ describe('encodeMentions', () => {
 
   it('handles names with regex characters', () => {
     expect(encodeMentions('@J. (QA)', [{ userId: ANA, displayName: 'J. (QA)' }])).toBe(`<@${ANA}>`)
+  })
+})
+
+describe('decodeMentions', () => {
+  const names = new Map([
+    [ANA, 'Ana'],
+    [ANA_MARIJA, 'Ana Marija'],
+  ])
+
+  it('turns tokens into names and remembers who was mentioned', () => {
+    expect(decodeMentions(`Hi <@${ANA}> and <@${ANA_MARIJA}>, ping <@${ANA}>`, names)).toEqual({
+      text: 'Hi @Ana and @Ana Marija, ping @Ana',
+      picked: [
+        { userId: ANA, displayName: 'Ana' },
+        { userId: ANA_MARIJA, displayName: 'Ana Marija' },
+      ],
+    })
+  })
+
+  it('keeps tokens of unknown users so they survive a round trip', () => {
+    const unknown = '9f8e7d6c-5b4a-4321-8fed-cba987654321'
+    const decoded = decodeMentions(`Hi <@${unknown}>`, names)
+    expect(decoded).toEqual({ text: `Hi <@${unknown}>`, picked: [] })
+    expect(encodeMentions(decoded.text, decoded.picked)).toBe(`Hi <@${unknown}>`)
+  })
+
+  it('round-trips through encodeMentions', () => {
+    const original = `<@${ANA_MARIJA}> please review, thanks <@${ANA}>!`
+    const decoded = decodeMentions(original, names)
+    expect(encodeMentions(decoded.text, decoded.picked)).toBe(original)
   })
 })

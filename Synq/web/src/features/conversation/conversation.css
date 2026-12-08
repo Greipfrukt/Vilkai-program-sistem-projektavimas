@@ -29,6 +29,7 @@
 }
 
 .message {
+  position: relative;
   display: flex;
   gap: 10px;
   padding: 6px 8px;
@@ -40,6 +41,7 @@
 }
 
 .message__main {
+  flex: 1;
   min-width: 0;
 }
 
@@ -227,4 +229,36 @@
 .mention--me {
   background: #fff3c4;
   color: var(--c-text);
+}
+
+.message__toolbar {
+  position: absolute;
+  top: -10px;
+  right: 8px;
+  display: none;
+  gap: 2px;
+  padding: 2px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius);
+  background: var(--c-bg);
+  box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
+}
+
+.message:hover .message__toolbar,
+.message:focus-within .message__toolbar {
+  display: flex;
+}
+
+.message__editor {
+  margin-top: 4px;
+}
+
+.composer--editing {
+  margin: 0;
+}
+
+.message__error {
+  margin: 4px 0 0;
+  color: var(--c-danger);
+  font-size: 13px;
 }

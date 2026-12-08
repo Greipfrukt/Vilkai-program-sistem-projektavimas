@@ -1,5 +1,10 @@
+import { useState } from 'react'
+import { ApiError, errorMessage } from '../../api/client'
 import { Avatar } from '../../components/Avatar'
+import { Button } from '../../components/Button'
+import { Composer } from './Composer'
 import type { Message } from './history'
+import { decodeMentions, type MentionTarget } from './mentions'
 import { MessageText } from './MessageText'
 
 function formatTime(iso: string): string {
@@ -10,7 +15,14 @@ function formatFull(iso: string): string {
   return new Date(iso).toLocaleString()
 }
 
+export type MessageActions = {
+  members: MentionTarget[]
+  edit: (message: Message, text: string) => Promise<unknown>
+}
+
 type TextContext = { names: Map<string, string>; myUserId: string }
+
+type Props = { message: Message; actions?: MessageActions } & TextContext
 
 function MessageBody({ message, names, myUserId }: { message: Message } & TextContext) {
   if (message.deleted) {
@@ -30,8 +42,61 @@ function MessageBody({ message, names, myUserId }: { message: Message } & TextCo
   )
 }
 
-export function MessageItem({ message, names, myUserId }: { message: Message } & TextContext) {
+function editErrorText(error: unknown): string {
+  if (error instanceof ApiError && error.code === 'EDIT_CONFLICT') {
+    return 'This message was changed somewhere else. Cancel to see the latest version, or save again to replace it.'
+  }
+  return errorMessage(error)
+}
+
+function MessageEditor({ message, names, actions, onDone }: { message: Message; names: Map<string, string>; actions: MessageActions; onDone: () => void }) {
+  const [initial] = useState(() => decodeMentions(message.text ?? '', names))
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState<unknown>(null)
+
+  const save = async (text: string) => {
+    if (text === message.text) {
+      onDone()
+      return
+    }
+    setSaving(true)
+    setError(null)
+    try {
+      await actions.edit(message, text)
+      onDone()
+    } catch (e) {
+      setError(e)
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return (
+    <div className="message__editor">
+      <Composer
+        placeholder="Edit message"
+        members={actions.members}
+        initialText={initial.text}
+        initialPicked={initial.picked}
+        busy={saving}
+        onSend={(text) => void save(text)}
+        onCancel={onDone}
+      />
+      {error !== null && (
+        <p className="message__error" role="alert">
+          {editErrorText(error)}
+        </p>
+      )}
+    </div>
+  )
+}
+
+export function MessageItem({ message, names, myUserId, actions }: Props) {
+  const [editing, setEditing] = useState(false)
   const edited = !message.deleted && message.editVersion > 0
+  const canEdit = actions !== undefined && message.kind === 'USER' && !message.deleted && message.sender.userId === myUserId
+  const showEditor = editing && canEdit
+
   return (
     <li className="message">
       <Avatar name={message.sender.displayName} colorKey={message.sender.userId} size={36} />
@@ -47,8 +112,19 @@ export function MessageItem({ message, names, myUserId }: { message: Message } &
             </span>
           )}
         </div>
-        <MessageBody message={message} names={names} myUserId={myUserId} />
+        {showEditor ? (
+          <MessageEditor message={message} names={names} actions={actions} onDone={() => setEditing(false)} />
+        ) : (
+          <MessageBody message={message} names={names} myUserId={myUserId} />
+        )}
       </div>
+      {canEdit && !showEditor && (
+        <div className="message__toolbar">
+          <Button variant="ghost" size="sm" aria-label="Edit message" onClick={() => setEditing(true)}>
+            Edit
+          </Button>
+        </div>
+      )}
     </li>
   )
 }

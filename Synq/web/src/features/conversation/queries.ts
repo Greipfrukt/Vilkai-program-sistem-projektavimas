@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { api, call, type Schemas } from '../../api/client'
+import { api, ApiError, call, type Schemas } from '../../api/client'
 import { applyReadState, type ConversationPage } from './conversations'
-import { flattenHistory, HISTORY_PAGE_SIZE, olderPageParam } from './history'
+import { flattenHistory, HISTORY_PAGE_SIZE, olderPageParam, replaceMessage, type HistoryData, type Message } from './history'
 
 export const conversationKeys = {
   all: (workspaceId: string) => ['ws', workspaceId, 'conversations'] as const,
@@ -98,6 +98,32 @@ export function useCreateConversation(workspaceId: string) {
     onSuccess: (conversation) => {
       queryClient.setQueryData(conversationKeys.detail(workspaceId, conversation.id), conversation)
       return queryClient.invalidateQueries({ queryKey: conversationKeys.list(workspaceId) })
+    },
+  })
+}
+
+export function useEditMessage(workspaceId: string, conversationId: string) {
+  const queryClient = useQueryClient()
+  const key = conversationKeys.messages(workspaceId, conversationId)
+  const store = (message: Message) => queryClient.setQueryData<HistoryData>(key, (data) => replaceMessage(data, message))
+  return useMutation({
+    mutationFn: ({ message, text }: { message: Message; text: string }) =>
+      call(
+        api.PATCH('/messages/{messageId}', {
+          params: { path: { messageId: message.id } },
+          body: { text, expectedEditVersion: message.editVersion },
+        }),
+      ),
+    onSuccess: store,
+    onError: async (error, { message }) => {
+      if (error instanceof ApiError && error.code === 'EDIT_CONFLICT') {
+        const latest = await call(
+          api.GET('/messages/{messageId}', { params: { path: { messageId: message.id } } }),
+        ).catch(() => undefined)
+        if (latest) {
+          store(latest)
+        }
+      }
     },
   })
 }

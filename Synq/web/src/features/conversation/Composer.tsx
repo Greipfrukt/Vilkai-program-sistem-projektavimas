@@ -11,15 +11,20 @@ type Props = {
   placeholder: string
   members: MentionTarget[]
   onSend: (text: string) => void
+  initialText?: string
+  initialPicked?: MentionTarget[]
+  onCancel?: () => void
+  busy?: boolean
 }
 
-export function Composer({ placeholder, members, onSend }: Props) {
-  const [text, setText] = useState('')
-  const [caret, setCaret] = useState(0)
-  const [picked, setPicked] = useState<MentionTarget[]>([])
+export function Composer({ placeholder, members, onSend, initialText, initialPicked, onCancel, busy }: Props) {
+  const editing = onCancel !== undefined
+  const [text, setText] = useState(initialText ?? '')
+  const [caret, setCaret] = useState(initialText?.length ?? 0)
+  const [picked, setPicked] = useState<MentionTarget[]>(initialPicked ?? [])
   const [highlight, setHighlight] = useState(0)
   const [dismissedAt, setDismissedAt] = useState<number | null>(null)
-  const pendingCaret = useRef<number | null>(null)
+  const pendingCaret = useRef<number | null>(initialText?.length ?? null)
   const input = useRef<HTMLTextAreaElement>(null)
   const countId = useId()
   const listId = useId()
@@ -27,7 +32,7 @@ export function Composer({ placeholder, members, onSend }: Props) {
   const encoded = encodeMentions(text, picked)
   const length = messageTextLength(encoded)
   const tooLong = length > MESSAGE_MAX_LENGTH
-  const canSend = canSendText(encoded)
+  const canSend = canSendText(encoded) && !busy
 
   const mention = activeMentionQuery(text, caret)
   const suggestions =
@@ -60,10 +65,12 @@ export function Composer({ placeholder, members, onSend }: Props) {
   const send = () => {
     if (canSend) {
       onSend(encoded)
-      setText('')
-      setCaret(0)
-      setPicked([])
-      setDismissedAt(null)
+      if (!editing) {
+        setText('')
+        setCaret(0)
+        setPicked([])
+        setDismissedAt(null)
+      }
     }
   }
 
@@ -92,6 +99,11 @@ export function Composer({ placeholder, members, onSend }: Props) {
         return
       }
     }
+    if (event.key === 'Escape' && onCancel) {
+      event.preventDefault()
+      onCancel()
+      return
+    }
     if (event.key === 'Enter' && !event.shiftKey) {
       event.preventDefault()
       send()
@@ -99,7 +111,7 @@ export function Composer({ placeholder, members, onSend }: Props) {
   }
 
   return (
-    <form className="composer" onSubmit={onSubmit}>
+    <form className={`composer${editing ? ' composer--editing' : ''}`} onSubmit={onSubmit}>
       {open && (
         <ul className="mention-list" id={listId} role="listbox" aria-label="Mention someone">
           {suggestions.map((m, index) => (
@@ -124,9 +136,10 @@ export function Composer({ placeholder, members, onSend }: Props) {
         ref={input}
         className="composer__input"
         rows={1}
+        autoFocus={editing}
         value={text}
         placeholder={placeholder}
-        aria-label="Message"
+        aria-label={editing ? 'Edit message' : 'Message'}
         aria-invalid={tooLong || undefined}
         aria-describedby={length >= SHOW_COUNT_FROM ? countId : undefined}
         aria-autocomplete="list"
@@ -142,14 +155,21 @@ export function Composer({ placeholder, members, onSend }: Props) {
         onKeyDown={onKeyDown}
       />
       <div className="composer__footer">
-        <span className="composer__hint">Enter to send, Shift+Enter for a new line, @ to mention</span>
+        <span className="composer__hint">
+          {editing ? 'Enter to save, Esc to cancel' : 'Enter to send, Shift+Enter for a new line, @ to mention'}
+        </span>
         {length >= SHOW_COUNT_FROM && (
           <span id={countId} className={`composer__count${tooLong ? ' composer__count--over' : ''}`}>
             {length} / {MESSAGE_MAX_LENGTH}
           </span>
         )}
+        {onCancel && (
+          <Button type="button" variant="ghost" size="sm" onClick={onCancel}>
+            Cancel
+          </Button>
+        )}
         <Button type="submit" size="sm" disabled={!canSend}>
-          Send
+          {editing ? 'Save' : 'Send'}
         </Button>
       </div>
     </form>
