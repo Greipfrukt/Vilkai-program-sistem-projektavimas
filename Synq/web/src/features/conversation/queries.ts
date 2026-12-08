@@ -9,10 +9,9 @@ import {
   olderPageParam,
   replaceMessage,
   setReactions,
-  type HistoryData,
   type Message,
 } from './history'
-import { countedReplies } from './messageStore'
+import { countedReplies, updateStoredMessages } from './messageStore'
 import { toggleReaction } from './reactions'
 import { newerPageParam } from './threads'
 
@@ -117,10 +116,10 @@ export function useCreateConversation(workspaceId: string) {
   })
 }
 
-export function useEditMessage(workspaceId: string, conversationId: string) {
+export function useEditMessage(conversationId: string) {
   const queryClient = useQueryClient()
-  const key = conversationKeys.messages(workspaceId, conversationId)
-  const store = (message: Message) => queryClient.setQueryData<HistoryData>(key, (data) => replaceMessage(data, message))
+  const store = (message: Message) =>
+    updateStoredMessages(queryClient, conversationId, (data) => replaceMessage(data, message))
   return useMutation({
     mutationFn: ({ message, text }: { message: Message; text: string }) =>
       call(
@@ -145,7 +144,7 @@ export function useEditMessage(workspaceId: string, conversationId: string) {
 
 export type DeleteMessageInput = { message: Message; deletedBy: 'AUTHOR' | 'MODERATOR'; reason?: string }
 
-export function useDeleteMessage(workspaceId: string, conversationId: string) {
+export function useDeleteMessage(conversationId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ message, reason }: DeleteMessageInput) =>
@@ -155,21 +154,18 @@ export function useDeleteMessage(workspaceId: string, conversationId: string) {
         }),
       ),
     onSuccess: (_result, { message, deletedBy }) => {
-      queryClient.setQueryData<HistoryData>(conversationKeys.messages(workspaceId, conversationId), (data) =>
-        markDeleted(data, message.id, deletedBy),
-      )
+      updateStoredMessages(queryClient, conversationId, (data) => markDeleted(data, message.id, deletedBy))
     },
   })
 }
 
 export type ToggleReactionInput = { message: Message; emoji: string; add: boolean }
 
-export function useToggleReaction(workspaceId: string, conversationId: string) {
+export function useToggleReaction(conversationId: string) {
   const queryClient = useQueryClient()
   const toast = useToast()
-  const key = conversationKeys.messages(workspaceId, conversationId)
   const store = (messageId: string, reactions: Message['reactions']) =>
-    queryClient.setQueryData<HistoryData>(key, (data) => setReactions(data, messageId, reactions))
+    updateStoredMessages(queryClient, conversationId, (data) => setReactions(data, messageId, reactions))
   return useMutation({
     mutationFn: async ({ message, emoji, add }: ToggleReactionInput) => {
       const params = { path: { messageId: message.id, emoji } }

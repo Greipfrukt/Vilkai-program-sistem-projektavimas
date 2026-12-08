@@ -39,9 +39,9 @@ export function ConversationView({
   const outbox = useOutbox(conversationId)
   const me = useCurrentUser()
   const directory = useMemberDirectory(workspaceId)
-  const editMessage = useEditMessage(workspaceId, conversationId)
-  const deleteMessage = useDeleteMessage(workspaceId, conversationId)
-  const toggleReaction = useToggleReaction(workspaceId, conversationId)
+  const editMessage = useEditMessage(conversationId)
+  const deleteMessage = useDeleteMessage(conversationId)
+  const toggleReaction = useToggleReaction(conversationId)
   const messages = history.data ?? NO_MESSAGES
   const [thread, setThread] = useState<{ conversationId: string; rootId: string } | null>(null)
   const threadRoot =

@@ -74,7 +74,7 @@ export function ThreadPanel({ workspaceId, conversationId, root, names, myUserId
             </Button>
           </Alert>
         ) : (
-          <MessageList messages={items} names={names} myUserId={myUserId}>
+          <MessageList messages={items} names={names} myUserId={myUserId} actions={rootActions}>
             {pending.map((entry) => (
               <PendingMessageItem
                 key={entry.request.clientRequestId}
