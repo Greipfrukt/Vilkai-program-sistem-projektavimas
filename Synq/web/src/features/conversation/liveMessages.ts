@@ -25,7 +25,7 @@ export class LiveMessages {
     this.tracker.setLast(conversationId, newest)
     const decision = this.tracker.accept(conversationId, message.seq)
     if (decision.kind === 'show') {
-      this.show(message)
+      this.deps.show(message)
       this.release(conversationId)
     } else if (decision.kind === 'gap') {
       this.tracker.hold(conversationId, message.seq, message)
@@ -50,7 +50,7 @@ export class LiveMessages {
         for (const message of page.items) {
           if (message.seq > this.tracker.lastSeq(conversationId)) {
             this.tracker.setLast(conversationId, message.seq)
-            this.show(message)
+            this.deps.show(message)
           }
         }
         if (!page.hasMore || page.items.length === 0) {
@@ -68,12 +68,6 @@ export class LiveMessages {
 
   private release(conversationId: string): void {
     for (const message of this.tracker.release(conversationId)) {
-      this.show(message)
-    }
-  }
-
-  private show(message: Message): void {
-    if (!message.parentMessageId) {
       this.deps.show(message)
     }
   }

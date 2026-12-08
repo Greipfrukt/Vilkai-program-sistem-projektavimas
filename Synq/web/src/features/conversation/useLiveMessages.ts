@@ -9,8 +9,9 @@ import {
   hasConversation,
   type ConversationPage,
 } from './conversations'
-import { appendMessage, markDeleted, newestSeq, replaceMessage, setReactions, type HistoryData } from './history'
+import { markDeleted, newestSeq, replaceMessage, setReactions, type HistoryData } from './history'
 import { LiveMessages } from './liveMessages'
+import { storeMessage, updateStoredMessages } from './messageStore'
 import { resendOutbox } from './outboxStore'
 import { conversationKeys, fetchMessagesAfter } from './queries'
 
@@ -31,14 +32,12 @@ export function useLiveMessages(workspaceId: string) {
     const key = (conversationId: string) => conversationKeys.messages(workspaceId, conversationId)
     return new LiveMessages({
       newestSeq: (conversationId) => newestSeq(queryClient.getQueryData<HistoryData>(key(conversationId))),
-      show: (message) =>
-        queryClient.setQueryData<HistoryData>(key(message.conversationId), (data) => appendMessage(data, message)),
+      show: (message) => storeMessage(queryClient, message),
       fetchAfter: fetchMessagesAfter,
     })
   }, [queryClient, workspaceId])
 
   useRealtimeFrames((frame) => {
-    const key = (conversationId: string) => conversationKeys.messages(workspaceId, conversationId)
     const listKey = conversationKeys.list(workspaceId)
     switch (frame.type) {
       case 'workspace.selected':
@@ -69,17 +68,15 @@ export function useLiveMessages(workspaceId: string) {
         void queryClient.invalidateQueries({ queryKey: listKey })
         break
       case 'message.updated':
-        queryClient.setQueryData<HistoryData>(key(frame.payload.conversationId), (data) =>
-          replaceMessage(data, frame.payload),
-        )
+        updateStoredMessages(queryClient, frame.payload.conversationId, (data) => replaceMessage(data, frame.payload))
         break
       case 'message.deleted':
-        queryClient.setQueryData<HistoryData>(key(frame.payload.conversationId), (data) =>
+        updateStoredMessages(queryClient, frame.payload.conversationId, (data) =>
           markDeleted(data, frame.payload.messageId, frame.payload.deletedBy),
         )
         break
       case 'reaction.changed':
-        queryClient.setQueryData<HistoryData>(key(frame.payload.conversationId), (data) =>
+        updateStoredMessages(queryClient, frame.payload.conversationId, (data) =>
           setReactions(data, frame.payload.messageId, frame.payload.reactions),
         )
         break

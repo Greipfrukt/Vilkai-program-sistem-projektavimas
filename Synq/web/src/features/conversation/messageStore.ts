@@ -35,3 +35,17 @@ export function storeMessage(queryClient: QueryClient, message: Message) {
     )
   }
 }
+
+function isHistoryKey(key: QueryKey, conversationId: string): boolean {
+  return (
+    isConversationKey(key, conversationId, 'messages') || isConversationKey(key, conversationId, 'thread', String(key[5]))
+  )
+}
+
+export function updateStoredMessages(
+  queryClient: QueryClient,
+  conversationId: string,
+  update: (data: HistoryData | undefined) => HistoryData | undefined,
+) {
+  queryClient.setQueriesData<HistoryData>({ predicate: (query) => isHistoryKey(query.queryKey, conversationId) }, update)
+}
