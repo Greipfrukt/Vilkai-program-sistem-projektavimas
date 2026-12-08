@@ -8,7 +8,8 @@ import type { Message } from './history'
 import { decodeMentions, type MentionTarget } from './mentions'
 import { messagePermissions, type ConversationRights } from './messagePermissions'
 import { MessageText } from './MessageText'
-import type { DeleteMessageInput } from './queries'
+import type { DeleteMessageInput, ToggleReactionInput } from './queries'
+import { ReactionBar } from './ReactionBar'
 
 function formatTime(iso: string): string {
   return new Date(iso).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
@@ -23,6 +24,7 @@ export type MessageActions = {
   rights: ConversationRights
   edit: (message: Message, text: string) => Promise<unknown>
   remove: (input: DeleteMessageInput) => Promise<unknown>
+  react: (input: ToggleReactionInput) => void
 }
 
 type TextContext = { names: Map<string, string>; myUserId: string }
@@ -125,6 +127,13 @@ export function MessageItem({ message, names, myUserId, actions }: Props) {
           <MessageEditor message={message} names={names} actions={actions} onDone={() => setEditing(false)} />
         ) : (
           <MessageBody message={message} names={names} myUserId={myUserId} />
+        )}
+        {!message.deleted && (
+          <ReactionBar
+            reactions={message.reactions}
+            canReact={actions?.rights.canWrite ?? false}
+            onToggle={(emoji, add) => actions?.react({ message, emoji, add })}
+          />
         )}
       </div>
       {showToolbar && (

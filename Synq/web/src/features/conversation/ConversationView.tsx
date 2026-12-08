@@ -12,7 +12,7 @@ import type { MessageActions } from './MessageItem'
 import { MessageList } from './MessageList'
 import { useOutbox } from './outboxStore'
 import { PendingMessageItem } from './PendingMessageItem'
-import { useDeleteMessage, useEditMessage, useMessageHistory } from './queries'
+import { useDeleteMessage, useEditMessage, useMessageHistory, useToggleReaction } from './queries'
 import { useMarkRead } from './useMarkRead'
 import { useMemberDirectory } from './useMemberDirectory'
 import './conversation.css'
@@ -40,6 +40,7 @@ export function ConversationView({
   const directory = useMemberDirectory(workspaceId)
   const editMessage = useEditMessage(workspaceId, conversationId)
   const deleteMessage = useDeleteMessage(workspaceId, conversationId)
+  const toggleReaction = useToggleReaction(workspaceId, conversationId)
   const messages = history.data ?? NO_MESSAGES
 
   const newestLoadedSeq = messages.length > 0 ? messages[messages.length - 1].seq : undefined
@@ -63,6 +64,7 @@ export function ConversationView({
     rights: { canWrite, canModerate },
     edit: (message, text) => editMessage.mutateAsync({ message, text }),
     remove: (input) => deleteMessage.mutateAsync(input),
+    react: (input) => toggleReaction.mutate(input),
   }
 
   if (history.isPending) {

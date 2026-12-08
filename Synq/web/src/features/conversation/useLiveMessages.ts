@@ -9,7 +9,7 @@ import {
   hasConversation,
   type ConversationPage,
 } from './conversations'
-import { appendMessage, markDeleted, newestSeq, replaceMessage, type HistoryData } from './history'
+import { appendMessage, markDeleted, newestSeq, replaceMessage, setReactions, type HistoryData } from './history'
 import { LiveMessages } from './liveMessages'
 import { resendOutbox } from './outboxStore'
 import { conversationKeys, fetchMessagesAfter } from './queries'
@@ -76,6 +76,11 @@ export function useLiveMessages(workspaceId: string) {
       case 'message.deleted':
         queryClient.setQueryData<HistoryData>(key(frame.payload.conversationId), (data) =>
           markDeleted(data, frame.payload.messageId, frame.payload.deletedBy),
+        )
+        break
+      case 'reaction.changed':
+        queryClient.setQueryData<HistoryData>(key(frame.payload.conversationId), (data) =>
+          setReactions(data, frame.payload.messageId, frame.payload.reactions),
         )
         break
     }

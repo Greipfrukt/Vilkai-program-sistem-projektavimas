@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, call, type Schemas } from '../../api/client'
+import { useToast } from '../../components/toastContext'
 import { applyReadState, type ConversationPage } from './conversations'
 import {
   flattenHistory,
@@ -7,9 +8,11 @@ import {
   markDeleted,
   olderPageParam,
   replaceMessage,
+  setReactions,
   type HistoryData,
   type Message,
 } from './history'
+import { toggleReaction } from './reactions'
 
 export const conversationKeys = {
   all: (workspaceId: string) => ['ws', workspaceId, 'conversations'] as const,
@@ -151,6 +154,38 @@ export function useDeleteMessage(workspaceId: string, conversationId: string) {
       queryClient.setQueryData<HistoryData>(conversationKeys.messages(workspaceId, conversationId), (data) =>
         markDeleted(data, message.id, deletedBy),
       )
+    },
+  })
+}
+
+export type ToggleReactionInput = { message: Message; emoji: string; add: boolean }
+
+export function useToggleReaction(workspaceId: string, conversationId: string) {
+  const queryClient = useQueryClient()
+  const toast = useToast()
+  const key = conversationKeys.messages(workspaceId, conversationId)
+  const store = (messageId: string, reactions: Message['reactions']) =>
+    queryClient.setQueryData<HistoryData>(key, (data) => setReactions(data, messageId, reactions))
+  return useMutation({
+    mutationFn: async ({ message, emoji, add }: ToggleReactionInput) => {
+      const params = { path: { messageId: message.id, emoji } }
+      if (add) {
+        return call(api.PUT('/messages/{messageId}/reactions/{emoji}', { params }))
+      }
+      await call(api.DELETE('/messages/{messageId}/reactions/{emoji}', { params }))
+      return undefined
+    },
+    onMutate: ({ message, emoji, add }) => {
+      store(message.id, toggleReaction(message.reactions, emoji, add))
+    },
+    onSuccess: (reactions, { message }) => {
+      if (reactions) {
+        store(message.id, reactions)
+      }
+    },
+    onError: (error, { message }) => {
+      store(message.id, message.reactions)
+      toast.error(error)
     },
   })
 }
