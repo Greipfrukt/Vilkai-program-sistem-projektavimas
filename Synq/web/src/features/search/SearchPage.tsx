@@ -27,6 +27,7 @@ import {
   type SearchHit,
 } from './search'
 import { SearchFiltersBar } from './SearchFiltersBar'
+import { SEARCH_INPUT_ID } from './shortcut'
 import './search.css'
 
 function searchFailure(error: unknown): string {
@@ -128,6 +129,7 @@ export function SearchPage() {
     <Page title="Search" actions={refreshing ? <Spinner label="Searching" /> : null}>
       <form className="search-form" role="search" onSubmit={submit}>
         <TextField
+          id={SEARCH_INPUT_ID}
           label="Search messages"
           type="search"
           placeholder="Search messages"

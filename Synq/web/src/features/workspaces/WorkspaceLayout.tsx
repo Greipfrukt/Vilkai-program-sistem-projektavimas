@@ -9,6 +9,7 @@ import { AppLayout, Page } from '../../layout/AppLayout'
 import { UserMenu } from '../auth/UserMenu'
 import { ChannelSidebarSection } from '../channels/ChannelSidebarSection'
 import { MyInvitationsList } from '../invitations/MyInvitations'
+import { SearchNavItem } from '../search/SearchNavItem'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
 import { rememberWorkspace } from './lastWorkspace'
 import { canManageWorkspace, forgetOtherWorkspaces, useWorkspace, type Workspace } from './queries'
@@ -104,6 +105,7 @@ function WorkspaceSidebar({ workspace }: { workspace: Workspace }) {
             </span>
             <span className="nav-item__label">Overview</span>
           </NavLink>
+          <SearchNavItem workspaceId={workspace.id} />
           <NavLink to={`${base}/members`} className="nav-item">
             <span className="nav-item__icon" aria-hidden>
               @
