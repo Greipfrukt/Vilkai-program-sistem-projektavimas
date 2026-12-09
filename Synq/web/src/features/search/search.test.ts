@@ -1,0 +1,120 @@
+import { describe, expect, it } from 'vitest'
+import {
+  buildSearchRequest,
+  endOfDayUtc,
+  highlightSegments,
+  nextSearchOffset,
+  normalizeQuery,
+  startOfDayUtc,
+  type SearchHit,
+  type SearchHitPage,
+} from './search'
+
+function page(offset: number, count: number, total: number): SearchHitPage {
+  return { offset, limit: 20, total, items: Array.from({ length: count }, () => ({}) as SearchHit) }
+}
+
+describe('normalizeQuery', () => {
+  it('trims and collapses whitespace', () => {
+    expect(normalizeQuery('  hello   world ')).toBe('hello world')
+  })
+
+  it('rejects queries shorter than two characters', () => {
+    expect(normalizeQuery('')).toBeNull()
+    expect(normalizeQuery('  a ')).toBeNull()
+    expect(normalizeQuery('ab')).toBe('ab')
+  })
+
+  it('cuts queries to 200 characters', () => {
+    expect(normalizeQuery('x'.repeat(250))).toHaveLength(200)
+  })
+})
+
+describe('day range', () => {
+  it('turns local dates into the start and end of that day', () => {
+    expect(new Date(startOfDayUtc('2026-12-09')!).getTime()).toBe(new Date(2026, 11, 9).getTime())
+    expect(new Date(endOfDayUtc('2026-12-09')!).getTime()).toBe(new Date(2026, 11, 9, 23, 59, 59, 999).getTime())
+  })
+
+  it('ignores empty or malformed dates', () => {
+    expect(startOfDayUtc(undefined)).toBeUndefined()
+    expect(startOfDayUtc('')).toBeUndefined()
+    expect(endOfDayUtc('12/09/2026')).toBeUndefined()
+  })
+})
+
+describe('buildSearchRequest', () => {
+  it('drops empty filters', () => {
+    expect(buildSearchRequest('hi', { conversationId: '', senderId: '', sort: 'relevance' })).toEqual({
+      q: 'hi',
+      conversationId: undefined,
+      senderId: undefined,
+      fromUtc: undefined,
+      toUtc: undefined,
+      sort: 'relevance',
+    })
+  })
+
+  it('keeps set filters and converts dates', () => {
+    const request = buildSearchRequest('hi', {
+      conversationId: 'c-1',
+      senderId: 'u-1',
+      fromDate: '2026-12-01',
+      toDate: '2026-12-09',
+      sort: '-createdAtUtc',
+    })
+    expect(request.conversationId).toBe('c-1')
+    expect(request.senderId).toBe('u-1')
+    expect(request.fromUtc).toBe(startOfDayUtc('2026-12-01'))
+    expect(request.toUtc).toBe(endOfDayUtc('2026-12-09'))
+    expect(request.sort).toBe('-createdAtUtc')
+  })
+})
+
+describe('nextSearchOffset', () => {
+  it('continues after the loaded hits', () => {
+    expect(nextSearchOffset(page(0, 20, 45))).toBe(20)
+    expect(nextSearchOffset(page(20, 20, 45))).toBe(40)
+  })
+
+  it('stops at the total or on an empty page', () => {
+    expect(nextSearchOffset(page(40, 5, 45))).toBeUndefined()
+    expect(nextSearchOffset(page(0, 0, 45))).toBeUndefined()
+  })
+})
+
+describe('highlightSegments', () => {
+  it('splits the snippet around highlights', () => {
+    expect(highlightSegments('find the cat here', [{ start: 9, length: 3 }])).toEqual([
+      { text: 'find the ', match: false },
+      { text: 'cat', match: true },
+      { text: ' here', match: false },
+    ])
+  })
+
+  it('sorts and merges overlapping highlights', () => {
+    expect(
+      highlightSegments('abcdefgh', [
+        { start: 5, length: 2 },
+        { start: 0, length: 3 },
+        { start: 2, length: 2 },
+      ]),
+    ).toEqual([
+      { text: 'abcd', match: true },
+      { text: 'e', match: false },
+      { text: 'fg', match: true },
+      { text: 'h', match: false },
+    ])
+  })
+
+  it('clamps highlights outside the snippet', () => {
+    expect(highlightSegments('abc', [{ start: 2, length: 10 }, { start: 7, length: 1 }])).toEqual([
+      { text: 'ab', match: false },
+      { text: 'c', match: true },
+    ])
+  })
+
+  it('returns plain text without highlights', () => {
+    expect(highlightSegments('plain', [])).toEqual([{ text: 'plain', match: false }])
+  })
+})
