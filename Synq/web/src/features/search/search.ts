@@ -96,3 +96,12 @@ export function highlightSegments(snippet: string, highlights: SearchHit['highli
   }
   return segments
 }
+
+export function conversationPath(workspaceId: string, hit: Pick<SearchHit, 'conversationId' | 'conversationType'>) {
+  const section = hit.conversationType === 'CHANNEL' ? 'c' : 'd'
+  return `/w/${workspaceId}/${section}/${hit.conversationId}`
+}
+
+export function conversationLabel(hit: Pick<SearchHit, 'conversationName' | 'conversationType'>) {
+  return hit.conversationType === 'CHANNEL' ? `# ${hit.conversationName}` : hit.conversationName
+}

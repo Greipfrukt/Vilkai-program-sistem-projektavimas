@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import {
   buildSearchRequest,
+  conversationLabel,
+  conversationPath,
   endOfDayUtc,
   highlightSegments,
   nextSearchOffset,
@@ -116,5 +118,18 @@ describe('highlightSegments', () => {
 
   it('returns plain text without highlights', () => {
     expect(highlightSegments('plain', [])).toEqual([{ text: 'plain', match: false }])
+  })
+})
+
+describe('conversation links', () => {
+  it('opens channels under /c and other conversations under /d', () => {
+    expect(conversationPath('w-1', { conversationId: 'c-1', conversationType: 'CHANNEL' })).toBe('/w/w-1/c/c-1')
+    expect(conversationPath('w-1', { conversationId: 'd-1', conversationType: 'DIRECT' })).toBe('/w/w-1/d/d-1')
+    expect(conversationPath('w-1', { conversationId: 'g-1', conversationType: 'GROUP' })).toBe('/w/w-1/d/g-1')
+  })
+
+  it('prefixes channel names with #', () => {
+    expect(conversationLabel({ conversationName: 'general', conversationType: 'CHANNEL' })).toBe('# general')
+    expect(conversationLabel({ conversationName: 'Ana, Jonas', conversationType: 'GROUP' })).toBe('Ana, Jonas')
   })
 })

@@ -7,6 +7,7 @@ import { ChannelPage } from './features/channels/ChannelPage'
 import { InvitationsPage } from './features/invitations/InvitationsPage'
 import { InvitePage } from './features/invitations/InvitePage'
 import { MyInvitationsPage } from './features/invitations/MyInvitationsPage'
+import { SearchPage } from './features/search/SearchPage'
 import { MembersPage } from './features/workspaces/MembersPage'
 import { HomeRedirect, WorkspaceHome } from './features/workspaces/WorkspaceHome'
 import { WorkspaceLayout } from './features/workspaces/WorkspaceLayout'
@@ -29,6 +30,7 @@ export function AppRoutes() {
           <Route path="invitations" element={<InvitationsPage />} />
           <Route path="channels" element={<ChannelCatalogPage />} />
           <Route path="c/:channelId" element={<ChannelPage />} />
+          <Route path="search" element={<SearchPage />} />
         </Route>
         <Route path="*" element={<HomeRedirect />} />
       </Route>
