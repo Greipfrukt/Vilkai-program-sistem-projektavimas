@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest'
 import {
+  activeFilterCount,
   buildSearchRequest,
+  dateRangeError,
+  EMPTY_FILTERS,
+  filtersFromParams,
+  searchParamsFor,
   conversationLabel,
   conversationPath,
   endOfDayUtc,
@@ -131,5 +136,47 @@ describe('conversation links', () => {
   it('prefixes channel names with #', () => {
     expect(conversationLabel({ conversationName: 'general', conversationType: 'CHANNEL' })).toBe('# general')
     expect(conversationLabel({ conversationName: 'Ana, Jonas', conversationType: 'GROUP' })).toBe('Ana, Jonas')
+  })
+})
+
+describe('filters in the URL', () => {
+  it('reads filters from search params', () => {
+    const params = new URLSearchParams('q=hi&in=c-1&from=u-1&after=2026-12-01&before=2026-12-09&sort=newest')
+    expect(filtersFromParams(params)).toEqual({
+      conversationId: 'c-1',
+      senderId: 'u-1',
+      fromDate: '2026-12-01',
+      toDate: '2026-12-09',
+      sort: '-createdAtUtc',
+    })
+  })
+
+  it('defaults to relevance without filters', () => {
+    expect(filtersFromParams(new URLSearchParams('q=hi&sort=other'))).toEqual({
+      conversationId: undefined,
+      senderId: undefined,
+      fromDate: undefined,
+      toDate: undefined,
+      sort: 'relevance',
+    })
+  })
+
+  it('writes only the set values and round-trips', () => {
+    const filters = { conversationId: 'c-1', senderId: '', sort: '-createdAtUtc' as const }
+    const params = searchParamsFor('hi there', filters)
+    expect(params.toString()).toBe('q=hi+there&in=c-1&sort=newest')
+    expect(filtersFromParams(params)).toEqual({ ...EMPTY_FILTERS, conversationId: 'c-1', sort: '-createdAtUtc' })
+    expect(searchParamsFor('', EMPTY_FILTERS).toString()).toBe('')
+  })
+
+  it('counts active filters without the sort', () => {
+    expect(activeFilterCount(EMPTY_FILTERS)).toBe(0)
+    expect(activeFilterCount({ sort: '-createdAtUtc', senderId: 'u-1', toDate: '2026-12-09' })).toBe(2)
+  })
+
+  it('flags an end date before the start date', () => {
+    expect(dateRangeError({ sort: 'relevance', fromDate: '2026-12-09', toDate: '2026-12-01' })).toBeDefined()
+    expect(dateRangeError({ sort: 'relevance', fromDate: '2026-12-09', toDate: '2026-12-09' })).toBeUndefined()
+    expect(dateRangeError({ sort: 'relevance', fromDate: '2026-12-09' })).toBeUndefined()
   })
 })

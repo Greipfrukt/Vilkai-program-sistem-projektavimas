@@ -11,14 +11,22 @@ import { Page } from '../../layout/AppLayout'
 import type { WorkspaceOutletContext } from '../workspaces/WorkspaceLayout'
 import { useSearchMessages } from './queries'
 import {
+  activeFilterCount,
   buildSearchRequest,
   conversationLabel,
   conversationPath,
+  dateRangeError,
+  CLEARED_FILTERS,
+  filtersFromParams,
   highlightSegments,
   normalizeQuery,
   SEARCH_LIMITS,
+  SEARCH_PARAMS,
+  searchParamsFor,
+  type SearchFilters,
   type SearchHit,
 } from './search'
+import { SearchFiltersBar } from './SearchFiltersBar'
 import './search.css'
 
 function searchFailure(error: unknown): string {
@@ -62,7 +70,8 @@ function SearchHitItem({ workspaceId, hit }: { workspaceId: string; hit: SearchH
 export function SearchPage() {
   const { workspace } = useOutletContext<WorkspaceOutletContext>()
   const [params, setParams] = useSearchParams()
-  const urlQuery = params.get('q') ?? ''
+  const urlQuery = params.get(SEARCH_PARAMS.q) ?? ''
+  const filters = filtersFromParams(params)
   const [text, setText] = useState(urlQuery)
   const debounced = useDebouncedValue(text)
   const written = useRef(urlQuery)
@@ -77,7 +86,9 @@ export function SearchPage() {
   const writeQuery = useCallback(
     (next: string) => {
       written.current = next
-      setParams(next ? { q: next } : {}, { replace: true })
+      setParams(searchParamsFor(next, filtersFromParams(new URLSearchParams(window.location.search))), {
+        replace: true,
+      })
     },
     [setParams],
   )
@@ -89,10 +100,18 @@ export function SearchPage() {
     }
   }, [debounced, writeQuery])
 
+  const changeFilters = (patch: Partial<SearchFilters>) => {
+    const current = new URLSearchParams(window.location.search)
+    const q = current.get(SEARCH_PARAMS.q) ?? ''
+    setParams(searchParamsFor(q, { ...filtersFromParams(current), ...patch }), { replace: true })
+  }
+
   const q = normalizeQuery(urlQuery)
-  const request = q ? buildSearchRequest(q, { sort: 'relevance' }) : null
+  const dateError = dateRangeError(filters)
+  const filtered = activeFilterCount(filters) > 0
+  const request = q && !dateError ? buildSearchRequest(q, filters) : null
   const search = useSearchMessages(workspace.id, request)
-  const hits = search.data?.pages.flatMap((page) => page.items) ?? []
+  const hits = request ? (search.data?.pages.flatMap((page) => page.items) ?? []) : []
   const total = Math.max(search.data?.pages[0]?.total ?? 0, hits.length)
   const refreshing = search.isFetching && !search.isPending && !search.isFetchingNextPage
   const tooShort = text.trim().length > 0 && normalizeQuery(text) === null
@@ -119,8 +138,9 @@ export function SearchPage() {
           onChange={(event) => setText(event.target.value)}
         />
       </form>
+      <SearchFiltersBar workspaceId={workspace.id} filters={filters} dateError={dateError} onChange={changeFilters} />
 
-      {!request && (
+      {!q && (
         <EmptyState title="Search messages">Find messages in channels and conversations you can read.</EmptyState>
       )}
 
@@ -136,7 +156,18 @@ export function SearchPage() {
       )}
 
       {request && search.isSuccess && hits.length === 0 && (
-        <EmptyState title={`No results for “${request.q}”`}>Try different words.</EmptyState>
+        <EmptyState
+          title={`No results for “${request.q}”`}
+          action={
+            filtered ? (
+              <Button variant="secondary" size="sm" onClick={() => changeFilters(CLEARED_FILTERS)}>
+                Clear filters
+              </Button>
+            ) : undefined
+          }
+        >
+          {filtered ? 'Try different words or fewer filters.' : 'Try different words.'}
+        </EmptyState>
       )}
 
       {hits.length > 0 && (

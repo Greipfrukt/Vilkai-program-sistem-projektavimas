@@ -105,3 +105,48 @@ export function conversationPath(workspaceId: string, hit: Pick<SearchHit, 'conv
 export function conversationLabel(hit: Pick<SearchHit, 'conversationName' | 'conversationType'>) {
   return hit.conversationType === 'CHANNEL' ? `# ${hit.conversationName}` : hit.conversationName
 }
+
+export const SEARCH_PARAMS = { q: 'q', in: 'in', from: 'from', after: 'after', before: 'before', sort: 'sort' } as const
+
+const NEWEST = 'newest'
+
+export const EMPTY_FILTERS: SearchFilters = { sort: 'relevance' }
+
+export const CLEARED_FILTERS: Partial<SearchFilters> = {
+  conversationId: undefined,
+  senderId: undefined,
+  fromDate: undefined,
+  toDate: undefined,
+}
+
+export function filtersFromParams(params: URLSearchParams): SearchFilters {
+  return {
+    conversationId: params.get(SEARCH_PARAMS.in) || undefined,
+    senderId: params.get(SEARCH_PARAMS.from) || undefined,
+    fromDate: params.get(SEARCH_PARAMS.after) || undefined,
+    toDate: params.get(SEARCH_PARAMS.before) || undefined,
+    sort: params.get(SEARCH_PARAMS.sort) === NEWEST ? '-createdAtUtc' : 'relevance',
+  }
+}
+
+export function searchParamsFor(q: string, filters: SearchFilters): URLSearchParams {
+  const entries: [string, string | undefined][] = [
+    [SEARCH_PARAMS.q, q || undefined],
+    [SEARCH_PARAMS.in, filters.conversationId],
+    [SEARCH_PARAMS.from, filters.senderId],
+    [SEARCH_PARAMS.after, filters.fromDate],
+    [SEARCH_PARAMS.before, filters.toDate],
+    [SEARCH_PARAMS.sort, filters.sort === '-createdAtUtc' ? NEWEST : undefined],
+  ]
+  return new URLSearchParams(entries.filter((entry): entry is [string, string] => Boolean(entry[1])))
+}
+
+export function activeFilterCount(filters: SearchFilters): number {
+  return [filters.conversationId, filters.senderId, filters.fromDate, filters.toDate].filter(Boolean).length
+}
+
+export function dateRangeError(filters: SearchFilters): string | undefined {
+  const from = startOfDayUtc(filters.fromDate)
+  const to = endOfDayUtc(filters.toDate)
+  return from && to && from > to ? 'The end date is before the start date.' : undefined
+}
