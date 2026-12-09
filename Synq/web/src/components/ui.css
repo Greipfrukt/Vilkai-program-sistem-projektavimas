@@ -296,3 +296,25 @@
   background: var(--c-surface-2);
   color: var(--c-text);
 }
+
+.connection-banner-region:empty {
+  display: none;
+}
+
+.connection-banner {
+  padding: 8px 16px;
+  border-bottom: 1px solid var(--c-border);
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+}
+
+.connection-banner--offline {
+  background: var(--c-danger-soft);
+  color: var(--c-danger);
+}
+
+.connection-banner--reconnecting {
+  background: #fff4d6;
+  color: #7a5300;
+}

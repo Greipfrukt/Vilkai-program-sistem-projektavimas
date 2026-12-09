@@ -1,4 +1,5 @@
 import type { ReactNode } from 'react'
+import { ConnectionBanner } from '../components/ConnectionBanner'
 import './layout.css'
 
 type Props = {
@@ -17,7 +18,10 @@ export function AppLayout({ rail, sidebar, children }: Props) {
         {rail}
       </nav>
       <aside className="sidebar">{sidebar}</aside>
-      <main className="main">{children}</main>
+      <main className="main">
+        <ConnectionBanner />
+        {children}
+      </main>
     </div>
   )
 }
