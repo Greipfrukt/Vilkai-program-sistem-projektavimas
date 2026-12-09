@@ -47,7 +47,7 @@ export function nextNotificationOffset(lastPage: NotificationPage, pages: Notifi
   return lastPage.offset + lastPage.items.length
 }
 
-export function unreadTotal(data: NotificationPages | undefined): number {
+export function unreadTotal(data: { pages: NotificationPage[] } | undefined): number {
   return data?.pages[0]?.unreadTotal ?? 0
 }
 
