@@ -20,6 +20,7 @@
   --c-success: #2e7d32;
   --c-online: #3aa55d;
   --c-focus: #7da2ff;
+  --c-focus-ring: #2f5bd3;
 
   --radius: 6px;
   --radius-lg: 10px;
@@ -53,8 +54,22 @@ h3 {
 
 /* Matomas fokusas klaviatūros naudotojams (A-09). */
 :focus-visible {
-  outline: 2px solid var(--c-focus);
+  outline: 2px solid var(--c-focus-ring);
   outline-offset: 2px;
+}
+
+.rail :focus-visible {
+  outline-color: var(--c-focus);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 1.5s !important;
+    transition-duration: 0s !important;
+    scroll-behavior: auto !important;
+  }
 }
 
 .visually-hidden {

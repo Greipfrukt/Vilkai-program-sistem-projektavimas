@@ -27,7 +27,9 @@ export function AppLayout({ rail, sidebar, children }: Props) {
       <nav className="rail" aria-label="Workspaces">
         {rail}
       </nav>
-      <aside className="sidebar">{sidebar}</aside>
+      <aside className="sidebar" aria-label="Sidebar">
+        {sidebar}
+      </aside>
       <main className="main" id={MAIN_ID} ref={main} tabIndex={-1}>
         <ConnectionBanner />
         {children}
