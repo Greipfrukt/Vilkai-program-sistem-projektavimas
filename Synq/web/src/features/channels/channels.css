@@ -48,17 +48,6 @@
   font-weight: 400;
 }
 
-.channel-placeholder {
-  display: grid;
-  flex: 1;
-  place-items: center;
-  min-height: 240px;
-  border: 1px dashed var(--c-border);
-  border-radius: var(--radius-lg);
-  color: var(--c-text-muted);
-  text-align: center;
-}
-
 /* Dalyviai */
 .participants {
   max-width: 560px;

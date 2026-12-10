@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
 import { Spinner } from '../../components/Spinner'
+import { UnreadBadge } from '../conversation/ConversationSidebarSection'
+import { useConversations } from '../conversation/queries'
 import { canManageWorkspace, type Workspace } from '../workspaces/queries'
 import { CreateChannelDialog } from './CreateChannelDialog'
 import { useJoinedChannels } from './queries'
@@ -8,6 +10,7 @@ import { useJoinedChannels } from './queries'
 /** Šoninio meniu skyrius „Channels“: kanalai, kuriuose dalyvauju, katalogas ir kūrimas. */
 export function ChannelSidebarSection({ workspace }: { workspace: Workspace }) {
   const { data: channels, isPending, isError } = useJoinedChannels(workspace.id)
+  const { data: conversations } = useConversations(workspace.id)
   const [creating, setCreating] = useState(false)
   const canCreate = canManageWorkspace(workspace.myRole)
   const base = `/w/${workspace.id}`
@@ -37,14 +40,22 @@ export function ChannelSidebarSection({ workspace }: { workspace: Workspace }) {
       )}
       {isError && <div className="nav-item muted">Could not load channels</div>}
 
-      {channels?.map((c) => (
-        <NavLink key={c.id} to={`${base}/c/${c.id}`} className="nav-item">
-          <span className="nav-item__icon" aria-label={c.visibility === 'PRIVATE' ? 'Private' : 'Public'}>
-            {c.visibility === 'PRIVATE' ? '🔒' : '#'}
-          </span>
-          <span className="nav-item__label">{c.name}</span>
-        </NavLink>
-      ))}
+      {channels?.map((c) => {
+        const conversation = conversations?.items.find((x) => x.id === c.id)
+        return (
+          <NavLink
+            key={c.id}
+            to={`${base}/c/${c.id}`}
+            className={`nav-item${conversation && conversation.unreadCount > 0 ? ' nav-item--unread' : ''}`}
+          >
+            <span className="nav-item__icon" aria-label={c.visibility === 'PRIVATE' ? 'Private' : 'Public'}>
+              {c.visibility === 'PRIVATE' ? '🔒' : '#'}
+            </span>
+            <span className="nav-item__label">{c.name}</span>
+            <UnreadBadge conversation={conversation} />
+          </NavLink>
+        )
+      })}
 
       <NavLink to={`${base}/channels`} end className="nav-item">
         <span className="nav-item__icon" aria-hidden>
