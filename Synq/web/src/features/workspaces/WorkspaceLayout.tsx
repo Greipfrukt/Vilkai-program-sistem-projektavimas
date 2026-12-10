@@ -6,10 +6,16 @@ import { Button } from '../../components/Button'
 import { EmptyState } from '../../components/EmptyState'
 import { LoadingScreen } from '../../components/Spinner'
 import { AppLayout, Page } from '../../layout/AppLayout'
+import { ConnectionBanner } from '../../realtime/ConnectionBanner'
+import { useRealtimeWorkspace } from '../../realtime/realtimeContext'
 import { UserMenu } from '../auth/UserMenu'
 import { ChannelSidebarSection } from '../channels/ChannelSidebarSection'
+import { ConversationSidebarSection } from '../conversation/ConversationSidebarSection'
+import { useLiveMessages } from '../conversation/useLiveMessages'
+import { useLivePresence } from '../presence/queries'
 import { MyInvitationsList } from '../invitations/MyInvitations'
 import { NotificationsNavItem } from '../notifications/NotificationsNavItem'
+import { SearchNavItem } from '../search/SearchNavItem'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
 import { rememberWorkspace } from './lastWorkspace'
 import { canManageWorkspace, forgetOtherWorkspaces, useWorkspace, type Workspace } from './queries'
@@ -42,6 +48,9 @@ export function WorkspaceLayout() {
   const { workspaceId = '' } = useParams()
   const { data: workspace, error, isPending } = useWorkspace(workspaceId)
   const queryClient = useQueryClient()
+  useRealtimeWorkspace(workspaceId)
+  useLiveMessages(workspaceId)
+  useLivePresence(workspaceId)
 
   // Perjungus workspace išmetami kito workspace kanalai, nariai ir t.t. –
   // jie nebus parodyti net trumpam ir nebus siunčiamos jų užklausos.
@@ -83,6 +92,7 @@ export function WorkspaceLayout() {
 
   return (
     <Shell sidebar={<WorkspaceSidebar workspace={workspace} />}>
+      <ConnectionBanner />
       <Outlet key={workspace.id} context={{ workspace } satisfies WorkspaceOutletContext} />
     </Shell>
   )
@@ -105,6 +115,7 @@ function WorkspaceSidebar({ workspace }: { workspace: Workspace }) {
             </span>
             <span className="nav-item__label">Overview</span>
           </NavLink>
+          <SearchNavItem workspaceId={workspace.id} />
           <NotificationsNavItem workspaceId={workspace.id} />
           <NavLink to={`${base}/members`} className="nav-item">
             <span className="nav-item__icon" aria-hidden>
@@ -123,7 +134,7 @@ function WorkspaceSidebar({ workspace }: { workspace: Workspace }) {
           )}
         </div>
         <ChannelSidebarSection workspace={workspace} />
-        {/* A-04: pokalbių sąrašas (Artūras) */}
+        <ConversationSidebarSection workspaceId={workspace.id} />
       </div>
     </>
   )
