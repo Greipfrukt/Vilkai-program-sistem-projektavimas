@@ -12,6 +12,7 @@ struct Composer: View {
     let placeholder: String
     let send: () -> Void
 
+    @FocusState private var focused: Bool
     private let limit = 4000
 
     private var canSend: Bool {
@@ -24,6 +25,13 @@ struct Composer: View {
                 TextField(placeholder, text: $text, axis: .vertical)
                     .lineLimit(1...5)
                     .textFieldStyle(.roundedBorder)
+                    .autocorrectionDisabled()
+                    .focused($focused)
+                    .onSubmit {
+                        // Enter tik nuima fokusą, tai nauja eilutė rankiniu būdu
+                        text += "\n"
+                        focused = true
+                    }
                 Button(action: send) {
                     Image(systemName: "arrow.up.circle.fill")
                         .font(.title)
