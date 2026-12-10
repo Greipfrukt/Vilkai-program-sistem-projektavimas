@@ -16,7 +16,12 @@ export function WorkspaceRail() {
     <>
       {isPending && <Spinner label="Loading workspaces" />}
       {isError && (
-        <span className="rail-error" title="Could not load workspaces">
+        <span
+          className="rail-error"
+          title="Could not load workspaces"
+          role="img"
+          aria-label="Could not load workspaces"
+        >
           !
         </span>
       )}
