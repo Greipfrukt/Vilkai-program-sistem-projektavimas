@@ -20,6 +20,7 @@ struct CreateWorkspaceView: View {
             Form {
                 Section {
                     TextField("Workspace name", text: $name)
+                        .autocorrectionDisabled()
                 } footer: {
                     if let error {
                         Text(error).foregroundStyle(.red)
