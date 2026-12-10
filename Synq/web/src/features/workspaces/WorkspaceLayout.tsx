@@ -14,6 +14,7 @@ import { useLiveMessages } from '../conversation/useLiveMessages'
 import { useLivePresence } from '../presence/queries'
 import { MyInvitationsList } from '../invitations/MyInvitations'
 import { NotificationsNavItem } from '../notifications/NotificationsNavItem'
+import { useLiveNotifications } from '../notifications/useLiveNotifications'
 import { SearchNavItem } from '../search/SearchNavItem'
 import { AccessRemoved } from './AccessRemoved'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
@@ -52,6 +53,7 @@ export function WorkspaceLayout() {
   useRealtimeWorkspace(workspaceId)
   useLiveMessages(workspaceId)
   useLivePresence(workspaceId)
+  useLiveNotifications()
   const accessRevoked = useAccessRevoked(workspaceId)
 
   // Perjungus workspace išmetami kito workspace kanalai, nariai ir t.t. –
