@@ -2,6 +2,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { api, ApiError, call, setUnauthorizedHandler } from '../../api/client'
 import { useToast } from '../../components/toastContext'
+import { clearOutbox } from '../conversation/outboxStore'
 import { AuthContext, type AuthApi, type AuthState } from './authContext'
 
 /**
@@ -31,6 +32,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const clearSession = useCallback(() => {
+    clearOutbox()
     queryClient.clear()
     setState({ status: 'anonymous', user: null })
   }, [queryClient])

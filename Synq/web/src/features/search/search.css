@@ -1,0 +1,130 @@
+.search-form {
+  max-width: 640px;
+  margin-bottom: 16px;
+}
+
+.search-summary {
+  margin: 0 0 8px;
+  font-size: 14px;
+}
+
+.search-results {
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  list-style: none;
+}
+
+.search-results > li + li {
+  border-top: 1px solid var(--c-border);
+}
+
+.search-hit {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  gap: 12px;
+  padding: 10px 14px;
+  color: inherit;
+  text-decoration: none;
+}
+
+.search-hit:hover {
+  background: var(--c-surface);
+}
+
+.search-hit:focus-visible {
+  outline: 2px solid var(--c-focus);
+  outline-offset: -2px;
+}
+
+.search-results > li:first-child .search-hit {
+  border-top-left-radius: var(--radius-lg);
+  border-top-right-radius: var(--radius-lg);
+}
+
+.search-results > li:last-child .search-hit {
+  border-bottom-left-radius: var(--radius-lg);
+  border-bottom-right-radius: var(--radius-lg);
+}
+
+.search-hit__body {
+  min-width: 0;
+}
+
+.search-hit__meta {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+  font-size: 14px;
+}
+
+.search-hit__sender {
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.search-hit__conversation {
+  overflow: hidden;
+  color: var(--c-text-muted);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.search-hit__time {
+  margin-left: auto;
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.search-hit__snippet {
+  margin: 2px 0 0;
+  overflow-wrap: anywhere;
+}
+
+.search-hit__snippet mark {
+  padding: 0 1px;
+  border-radius: 3px;
+  color: inherit;
+  background: #fff1b8;
+  font-weight: 600;
+}
+
+.search-more {
+  display: flex;
+  justify-content: center;
+  margin-top: 12px;
+}
+
+.search-filters {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(160px, 1fr)) repeat(2, 150px) 160px auto;
+  align-items: start;
+  gap: 12px;
+  margin-bottom: 16px;
+}
+
+.search-filters__clear {
+  align-self: end;
+  margin-bottom: 4px;
+  white-space: nowrap;
+}
+
+@media (max-width: 1100px) {
+  .search-filters {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.nav-item__kbd {
+  min-width: 18px;
+  padding: 0 4px;
+  border: 1px solid var(--c-border);
+  border-radius: 4px;
+  color: var(--c-text-muted);
+  font: inherit;
+  font-size: 11px;
+  line-height: 16px;
+  text-align: center;
+}

@@ -195,6 +195,48 @@
   gap: 4px;
 }
 
+.connection-banner {
+  padding: 6px 20px;
+  border-bottom: 1px solid var(--c-border);
+  background: var(--c-surface);
+  color: var(--c-text-muted);
+  font-size: 13px;
+}
+
+.nav-item--unread .nav-item__label {
+  font-weight: 600;
+}
+
+.nav-badge {
+  margin-left: auto;
+  min-width: 18px;
+  padding: 0 6px;
+  border-radius: 9px;
+  background: var(--c-text-muted);
+  color: #fff;
+  font-size: 11px;
+  font-weight: 600;
+  line-height: 18px;
+  text-align: center;
+}
+
+.nav-badge--mention {
+  background: var(--c-danger);
+}
+
+.presence-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border: 1.5px solid #9aa1ad;
+  border-radius: 50%;
+}
+
+.presence-dot--online {
+  border-color: var(--c-online);
+  background: var(--c-online);
+}
+
 .skip-link {
   position: fixed;
   top: 8px;
