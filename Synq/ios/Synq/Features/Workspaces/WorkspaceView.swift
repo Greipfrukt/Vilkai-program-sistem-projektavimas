@@ -68,6 +68,17 @@ struct WorkspaceView: View {
                         }
                     }
                 }
+                Section {
+                    NavigationLink {
+                        MembersView(workspace: workspace)
+                    } label: {
+                        LabeledContent {
+                            Text("\(workspace.memberCount)")
+                        } label: {
+                            Label("Members", systemImage: "person.2")
+                        }
+                    }
+                }
             }
             .id(workspace.id)
             .refreshable { await store.load() }
