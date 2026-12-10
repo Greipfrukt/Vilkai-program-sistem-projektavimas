@@ -20,6 +20,7 @@ struct WorkspaceView: View {
     @State private var showNewWorkspace = false
     @State private var showNewChannel = false
     @State private var showNewConversation = false
+    @State private var showInvitations = false
 
     init(api: APIClient) {
         _store = State(initialValue: WorkspaceStore(api: api))
@@ -74,6 +75,9 @@ struct WorkspaceView: View {
         }
         .sheet(isPresented: $showNewChannel) {
             CreateChannelView()
+        }
+        .sheet(isPresented: $showInvitations) {
+            MyInvitationsView()
         }
         .sheet(isPresented: $showNewConversation) {
             NewConversationView { conversation in
@@ -162,6 +166,7 @@ struct WorkspaceView: View {
             } actions: {
                 Button("Create workspace") { showNewWorkspace = true }
                     .buttonStyle(.borderedProminent)
+                Button("Invitations") { showInvitations = true }
             }
         }
     }
@@ -191,6 +196,11 @@ struct WorkspaceView: View {
                     showNewWorkspace = true
                 } label: {
                     Label("New workspace", systemImage: "plus")
+                }
+                Button {
+                    showInvitations = true
+                } label: {
+                    Label("Invitations", systemImage: "envelope")
                 }
             } label: {
                 Image(systemName: "square.grid.2x2")

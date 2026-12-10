@@ -130,6 +130,11 @@ final class WorkspaceStore {
         }
     }
 
+    func joined(_ workspaceId: UUID) async {
+        await load()
+        await select(workspaceId)
+    }
+
     func createWorkspace(name: String) async throws {
         let workspace = try await api.createWorkspace(name: name)
         workspaces.append(workspace)
