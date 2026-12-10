@@ -1,0 +1,103 @@
+//
+//  WorkspaceView.swift
+//  Synq
+//
+//  Created by Augustinas Punis on 10/12/2026.
+//
+
+import SwiftUI
+import SynqKit
+
+struct WorkspaceView: View {
+    @State private var store: WorkspaceStore
+    @State private var showAccount = false
+    @State private var showNewWorkspace = false
+
+    init(api: APIClient) {
+        _store = State(initialValue: WorkspaceStore(api: api))
+    }
+
+    var body: some View {
+        NavigationStack {
+            content
+                .navigationTitle(store.selected?.name ?? "Synq")
+                .toolbar { toolbar }
+                .navigationDestination(for: Channel.self) { channel in
+                    ChannelView(channel: channel)
+                }
+        }
+        .task { await store.load() }
+        .sheet(isPresented: $showAccount) {
+            AccountView()
+        }
+        .sheet(isPresented: $showNewWorkspace) {
+            CreateWorkspaceView()
+        }
+        .environment(store)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if !store.loaded {
+            ProgressView()
+        } else if let workspace = store.selected {
+            List {
+                if let error = store.error {
+                    Text(error).foregroundStyle(.red)
+                }
+                Section("Channels") {
+                    ForEach(store.channels) { channel in
+                        NavigationLink(value: channel) {
+                            Label(channel.name, systemImage: channel.visibility == .private ? "lock" : "number")
+                        }
+                    }
+                }
+            }
+            .id(workspace.id)
+            .refreshable { await store.load() }
+        } else {
+            ContentUnavailableView {
+                Label("No workspaces", systemImage: "person.3")
+            } description: {
+                Text(store.error ?? "Create a workspace or ask someone to invite you.")
+            } actions: {
+                Button("Create workspace") { showNewWorkspace = true }
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Menu {
+                ForEach(store.workspaces) { workspace in
+                    Button {
+                        Task { await store.select(workspace.id) }
+                    } label: {
+                        if workspace.id == store.selectedId {
+                            Label(workspace.name, systemImage: "checkmark")
+                        } else {
+                            Text(workspace.name)
+                        }
+                    }
+                }
+                Divider()
+                Button {
+                    showNewWorkspace = true
+                } label: {
+                    Label("New workspace", systemImage: "plus")
+                }
+            } label: {
+                Image(systemName: "square.grid.2x2")
+            }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button {
+                showAccount = true
+            } label: {
+                Image(systemName: "person.crop.circle")
+            }
+        }
+    }
+}

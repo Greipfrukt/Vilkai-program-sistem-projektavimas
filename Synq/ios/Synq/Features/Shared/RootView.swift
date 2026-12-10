@@ -17,7 +17,7 @@ struct RootView: View {
         case .signedOut:
             LoginView()
         case .signedIn:
-            HomeView()
+            WorkspaceView(api: session.api)
         }
     }
 }
