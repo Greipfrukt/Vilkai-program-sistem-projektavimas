@@ -95,3 +95,11 @@ export function canSendText(text: string): boolean {
   const length = messageTextLength(text)
   return length >= 1 && length <= MESSAGE_MAX_LENGTH
 }
+
+export function setReactions(
+  data: HistoryData | undefined,
+  messageId: string,
+  reactions: Message['reactions'],
+): HistoryData | undefined {
+  return mapMessage(data, messageId, (current) => (current.deleted ? current : { ...current, reactions }))
+}

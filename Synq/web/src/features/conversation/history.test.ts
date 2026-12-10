@@ -8,6 +8,7 @@ import {
   newestSeq,
   olderPageParam,
   replaceMessage,
+  setReactions,
   type HistoryData,
   type Message,
   type MessageSlice,
@@ -157,5 +158,21 @@ describe('markDeleted', () => {
   it('does nothing for an already deleted message', () => {
     const before = markDeleted(data([slice([1], false)]), 'm-1', 'AUTHOR')
     expect(markDeleted(before, 'm-1', 'AUTHOR')).toBe(before)
+  })
+})
+
+describe('setReactions', () => {
+  const data = (pages: MessageSlice[]): HistoryData => ({ pages, pageParams: pages.map(() => undefined) })
+  const fire = [{ emoji: 'fire', count: 1, reactedByMe: true }]
+
+  it('replaces the reactions of one message', () => {
+    const after = setReactions(data([slice([1, 2], false)]), 'm-2', fire)
+    expect(after?.pages[0].items[1].reactions).toEqual(fire)
+    expect(after?.pages[0].items[0].reactions).toEqual([])
+  })
+
+  it('leaves deleted messages without reactions', () => {
+    const deleted = markDeleted(data([slice([1], false)]), 'm-1', 'AUTHOR')
+    expect(setReactions(deleted, 'm-1', fire)).toBe(deleted)
   })
 })

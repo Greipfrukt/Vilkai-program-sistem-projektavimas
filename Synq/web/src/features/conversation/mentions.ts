@@ -61,3 +61,18 @@ export function encodeMentions(text: string, picked: MentionTarget[]): string {
   }
   return result
 }
+
+export function decodeMentions(text: string, names: Map<string, string>): { text: string; picked: MentionTarget[] } {
+  const picked: MentionTarget[] = []
+  const decoded = text.replace(MENTION_TOKEN, (token, userId: string) => {
+    const displayName = names.get(userId)
+    if (!displayName) {
+      return token
+    }
+    if (!picked.some((p) => p.userId === userId)) {
+      picked.push({ userId, displayName })
+    }
+    return `@${displayName}`
+  })
+  return { text: decoded, picked }
+}

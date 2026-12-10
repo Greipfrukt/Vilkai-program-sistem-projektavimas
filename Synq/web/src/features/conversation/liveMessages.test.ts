@@ -95,15 +95,15 @@ describe('LiveMessages', () => {
     expect(shown).toEqual([6, 7, 8, 9, 10])
   })
 
-  it('counts thread replies for seq but keeps them out of the list', async () => {
+  it('delivers thread replies in seq order with the rest', async () => {
     const server = [message(6), message(7, 'm-2'), message(8)]
     const { live, shown } = setup({ loaded: 5, server })
     live.created(message(8))
     await settle()
-    expect(shown).toEqual([6, 8])
+    expect(shown).toEqual([6, 7, 8])
     live.created(message(9, 'm-2'))
     live.created(message(10))
-    expect(shown).toEqual([6, 8, 10])
+    expect(shown).toEqual([6, 7, 8, 9, 10])
   })
 
   it('keeps the buffer when catch-up fails and tries again on the next gap', async () => {
