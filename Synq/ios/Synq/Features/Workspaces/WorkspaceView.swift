@@ -22,6 +22,8 @@ struct WorkspaceView: View {
     @State private var showNewConversation = false
     @State private var showInvitations = false
     @State private var showInvite = false
+    @State private var confirmLeave = false
+    @State private var leaveError: String?
 
     init(api: APIClient) {
         _store = State(initialValue: WorkspaceStore(api: api))
@@ -89,6 +91,18 @@ struct WorkspaceView: View {
             NewConversationView { conversation in
                 path.append(conversation)
             }
+        }
+        .confirmationDialog("Leave \(store.selected?.name ?? "")?", isPresented: $confirmLeave, titleVisibility: .visible) {
+            Button("Leave workspace", role: .destructive) {
+                Task { await leaveWorkspace() }
+            }
+        } message: {
+            Text("You will lose access to its channels and messages.")
+        }
+        .alert("Couldn't leave", isPresented: .constant(leaveError != nil)) {
+            Button("OK") { leaveError = nil }
+        } message: {
+            Text(leaveError ?? "")
         }
         .onChange(of: store.selectedId) {
             path = NavigationPath()
@@ -184,6 +198,16 @@ struct WorkspaceView: View {
         }
     }
 
+    private func leaveWorkspace() async {
+        guard let workspace = store.selected, let userId = session.user?.id else { return }
+        do {
+            try await store.api.removeMember(userId, from: workspace.id)
+            await store.load()
+        } catch {
+            leaveError = error.userMessage
+        }
+    }
+
     private func isOnline(_ conversation: Conversation) -> Bool {
         let other = conversation.participants?.first { $0.userId != session.user?.id }
         return other.map { store.online.contains($0.userId) } ?? false
@@ -214,6 +238,13 @@ struct WorkspaceView: View {
                     showInvitations = true
                 } label: {
                     Label("Invitations", systemImage: "envelope")
+                }
+                if let workspace = store.selected, workspace.myRole != .owner {
+                    Button(role: .destructive) {
+                        confirmLeave = true
+                    } label: {
+                        Label("Leave \(workspace.name)", systemImage: "rectangle.portrait.and.arrow.right")
+                    }
                 }
             } label: {
                 Image(systemName: "square.grid.2x2")
