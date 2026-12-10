@@ -42,8 +42,15 @@ struct MembersView: View {
                             .font(.caption)
                             .foregroundStyle(.secondary)
                     }
+                    if hasActions(member) {
+                        Menu {
+                            actions(for: member)
+                        } label: {
+                            Image(systemName: "ellipsis.circle")
+                                .padding(.leading, 8)
+                        }
+                    }
                 }
-                .contextMenu { actions(for: member) }
                 .swipeActions {
                     if canRemove(member) {
                         Button("Remove", role: .destructive) {
@@ -97,6 +104,10 @@ struct MembersView: View {
 
     private var myRole: WorkspaceRole {
         store.workspaces.first { $0.id == workspace.id }?.myRole ?? workspace.myRole
+    }
+
+    private func hasActions(_ member: Member) -> Bool {
+        (myRole == .owner && member.userId != session.user?.id) || canRemove(member)
     }
 
     private func canRemove(_ member: Member) -> Bool {

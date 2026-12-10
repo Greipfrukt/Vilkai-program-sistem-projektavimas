@@ -19,6 +19,7 @@ struct InviteView: View {
     @State private var created: CreatedInvitation?
     @State private var pending: [Invitation] = []
     @State private var busy = false
+    @State private var copied = false
     @State private var error: String?
 
     var body: some View {
@@ -51,8 +52,14 @@ struct InviteView: View {
                         }
                         Button {
                             UIPasteboard.general.string = created.link
+                            copied = true
                         } label: {
-                            Label("Copy link", systemImage: "doc.on.doc")
+                            Label(copied ? "Copied" : "Copy link", systemImage: copied ? "checkmark" : "doc.on.doc")
+                        }
+                        .task(id: copied) {
+                            guard copied else { return }
+                            try? await Task.sleep(for: .seconds(2))
+                            copied = false
                         }
                     }
                 }
