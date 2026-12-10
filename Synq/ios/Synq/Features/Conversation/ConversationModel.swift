@@ -29,6 +29,7 @@ final class ConversationModel {
     // didžiausias seq be tarpų, įskaitant gijų atsakymus
     private var lastSeq: Int64 = 0
     private var loadingOlder = false
+    private var catchingUp = false
 
     init(conversationId: UUID, api: APIClient) {
         self.conversationId = conversationId
@@ -100,9 +101,53 @@ final class ConversationModel {
         if message.seq <= lastSeq {
             return
         }
+        if message.seq > lastSeq + 1 && loaded {
+            // praleidom žinučių, pasivejam per REST
+            Task { await catchUp() }
+            return
+        }
         lastSeq = message.seq
         if message.parentMessageId == nil {
             messages.append(message)
+        }
+    }
+
+    func handle(_ event: RealtimeClient.Event) {
+        switch event {
+        case .message(let message):
+            apply(message)
+        case .deleted(let conversationId, let messageId):
+            guard conversationId == self.conversationId else { return }
+            Task {
+                if let message = try? await api.message(messageId),
+                   let index = messages.firstIndex(where: { $0.id == messageId }) {
+                    messages[index] = message
+                }
+            }
+        case .resync:
+            Task { await catchUp() }
+        }
+    }
+
+    func catchUp() async {
+        guard loaded, !catchingUp else { return }
+        catchingUp = true
+        defer { catchingUp = false }
+        do {
+            var hasMore = true
+            while hasMore {
+                let slice = try await api.history(of: conversationId, .after(seq: lastSeq), limit: 100, thread: .all)
+                for message in slice.items {
+                    lastSeq = max(lastSeq, message.seq)
+                    pending.removeAll { $0.id == message.clientRequestId }
+                    if message.parentMessageId == nil && !messages.contains(where: { $0.id == message.id }) {
+                        messages.append(message)
+                    }
+                }
+                hasMore = slice.hasMore && !slice.items.isEmpty
+            }
+        } catch {
+            self.error = error.userMessage
         }
     }
 }

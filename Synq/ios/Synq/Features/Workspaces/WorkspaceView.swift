@@ -9,13 +9,18 @@ import SwiftUI
 import SynqKit
 
 struct WorkspaceView: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(\.scenePhase) private var scenePhase
+
     @State private var store: WorkspaceStore
+    @State private var realtime: RealtimeClient
     @State private var showAccount = false
     @State private var showNewWorkspace = false
     @State private var showNewChannel = false
 
     init(api: APIClient) {
         _store = State(initialValue: WorkspaceStore(api: api))
+        _realtime = State(initialValue: RealtimeClient(baseURL: api.baseURL))
     }
 
     var body: some View {
@@ -28,6 +33,22 @@ struct WorkspaceView: View {
                 }
         }
         .task { await store.load() }
+        .task(id: store.selectedId) {
+            guard let id = store.selectedId else { return }
+            realtime.onSignInRequired = { [session] in
+                Task { await session.signOut() }
+            }
+            realtime.start(workspaceId: id)
+        }
+        .onDisappear { realtime.stop() }
+        .onChange(of: scenePhase) {
+            // fone socket uždarom, grįžus prisijungiam ir pasivejam
+            if scenePhase == .background {
+                realtime.pause()
+            } else if scenePhase == .active {
+                realtime.resume()
+            }
+        }
         .sheet(isPresented: $showAccount) {
             AccountView()
         }
@@ -38,6 +59,7 @@ struct WorkspaceView: View {
             CreateChannelView()
         }
         .environment(store)
+        .environment(realtime)
     }
 
     @ViewBuilder
