@@ -70,6 +70,17 @@ final class WorkspaceStore {
         await select(workspace.id)
     }
 
+    func createChannel(name: String, visibility: ChannelVisibility) async throws {
+        guard let id = selectedId else { return }
+        _ = try await api.createChannel(in: id, name: name, visibility: visibility)
+        await loadChannels()
+    }
+
+    func join(_ channel: Channel, as userId: UUID) async throws {
+        _ = try await api.addParticipant(userId, to: channel.id)
+        await loadChannels()
+    }
+
     private func remember(_ id: UUID?) {
         selectedId = id
         UserDefaults.standard.set(id?.uuidString, forKey: "lastWorkspace")

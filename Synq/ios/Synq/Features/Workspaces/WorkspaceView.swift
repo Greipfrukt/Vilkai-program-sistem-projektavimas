@@ -12,6 +12,7 @@ struct WorkspaceView: View {
     @State private var store: WorkspaceStore
     @State private var showAccount = false
     @State private var showNewWorkspace = false
+    @State private var showNewChannel = false
 
     init(api: APIClient) {
         _store = State(initialValue: WorkspaceStore(api: api))
@@ -33,6 +34,9 @@ struct WorkspaceView: View {
         .sheet(isPresented: $showNewWorkspace) {
             CreateWorkspaceView()
         }
+        .sheet(isPresented: $showNewChannel) {
+            CreateChannelView()
+        }
         .environment(store)
     }
 
@@ -49,6 +53,18 @@ struct WorkspaceView: View {
                     ForEach(store.channels) { channel in
                         NavigationLink(value: channel) {
                             Label(channel.name, systemImage: channel.visibility == .private ? "lock" : "number")
+                        }
+                    }
+                    NavigationLink {
+                        ChannelCatalogView(workspaceId: workspace.id)
+                    } label: {
+                        Label("Browse channels", systemImage: "magnifyingglass")
+                    }
+                    if workspace.myRole.isManager {
+                        Button {
+                            showNewChannel = true
+                        } label: {
+                            Label("New channel", systemImage: "plus")
                         }
                     }
                 }
