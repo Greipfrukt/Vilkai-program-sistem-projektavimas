@@ -27,7 +27,8 @@ final class ConversationModel {
     var error: String?
 
     // didžiausias seq be tarpų, įskaitant gijų atsakymus
-    private var lastSeq: Int64 = 0
+    private(set) var lastSeq: Int64 = 0
+    private var lastRead: Int64 = 0
     private var loadingOlder = false
     private var catchingUp = false
 
@@ -126,6 +127,16 @@ final class ConversationModel {
             }
         case .resync:
             Task { await catchUp() }
+        default:
+            break
+        }
+    }
+
+    func markRead(upTo latestSeq: Int64) async {
+        let seq = max(lastSeq, latestSeq)
+        guard seq > lastRead else { return }
+        if (try? await api.markRead(conversationId, upTo: seq)) != nil {
+            lastRead = seq
         }
     }
 

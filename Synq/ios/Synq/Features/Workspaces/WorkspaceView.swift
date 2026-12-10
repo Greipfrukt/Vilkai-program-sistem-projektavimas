@@ -14,6 +14,7 @@ struct WorkspaceView: View {
 
     @State private var store: WorkspaceStore
     @State private var realtime: RealtimeClient
+    @State private var subscription: UUID?
     @State private var showAccount = false
     @State private var showNewWorkspace = false
     @State private var showNewChannel = false
@@ -29,10 +30,16 @@ struct WorkspaceView: View {
                 .navigationTitle(store.selected?.name ?? "Synq")
                 .toolbar { toolbar }
                 .navigationDestination(for: Channel.self) { channel in
-                    ChannelView(channel: channel, api: store.api)
+                    ChannelView(channel: channel)
                 }
         }
         .task { await store.load() }
+        .onAppear {
+            guard subscription == nil else { return }
+            subscription = realtime.subscribe { [store] event in
+                store.handle(event)
+            }
+        }
         .task(id: store.selectedId) {
             guard let id = store.selectedId else { return }
             realtime.onSignInRequired = { [session] in
@@ -74,7 +81,12 @@ struct WorkspaceView: View {
                 Section("Channels") {
                     ForEach(store.channels) { channel in
                         NavigationLink(value: channel) {
-                            Label(channel.name, systemImage: channel.visibility == .private ? "lock" : "number")
+                            HStack {
+                                Label(channel.name, systemImage: channel.visibility == .private ? "lock" : "number")
+                                    .bold((store.conversation(channel.id)?.unreadCount ?? 0) > 0)
+                                Spacer()
+                                UnreadBadge(conversation: store.conversation(channel.id))
+                            }
                         }
                     }
                     NavigationLink {

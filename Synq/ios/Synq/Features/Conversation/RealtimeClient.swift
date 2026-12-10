@@ -20,6 +20,10 @@ final class RealtimeClient {
     enum Event {
         case message(Message)
         case deleted(conversationId: UUID, messageId: UUID)
+        case readCursor
+        case conversationCreated
+        case channelUpdated(channelId: UUID, archived: Bool)
+        case presence(Presence)
         // po prisijungimo ar resync.required reikia pasivyti per REST
         case resync
     }
@@ -175,6 +179,18 @@ final class RealtimeClient {
             if let frame = try? decoder.decode(Frame<Deleted>.self, from: data) {
                 emit(.deleted(conversationId: frame.payload.conversationId, messageId: frame.payload.messageId))
             }
+        case "read-cursor.updated":
+            emit(.readCursor)
+        case "conversation.created":
+            emit(.conversationCreated)
+        case "channel.updated":
+            if let frame = try? decoder.decode(Frame<ChannelUpdated>.self, from: data) {
+                emit(.channelUpdated(channelId: frame.payload.channelId, archived: frame.payload.archived))
+            }
+        case "presence.changed":
+            if let frame = try? decoder.decode(Frame<Presence>.self, from: data) {
+                emit(.presence(frame.payload))
+            }
         case "resync.required":
             emit(.resync)
         default:
@@ -220,4 +236,9 @@ private struct Frame<Payload: Decodable>: Decodable {
 private struct Deleted: Decodable {
     let conversationId: UUID
     let messageId: UUID
+}
+
+private struct ChannelUpdated: Decodable {
+    let channelId: UUID
+    let archived: Bool
 }
