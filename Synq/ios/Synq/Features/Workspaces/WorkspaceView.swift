@@ -21,6 +21,7 @@ struct WorkspaceView: View {
     @State private var showNewChannel = false
     @State private var showNewConversation = false
     @State private var showInvitations = false
+    @State private var showInvite = false
 
     init(api: APIClient) {
         _store = State(initialValue: WorkspaceStore(api: api))
@@ -78,6 +79,11 @@ struct WorkspaceView: View {
         }
         .sheet(isPresented: $showInvitations) {
             MyInvitationsView()
+        }
+        .sheet(isPresented: $showInvite) {
+            if let workspace = store.selected {
+                InviteView(workspace: workspace)
+            }
         }
         .sheet(isPresented: $showNewConversation) {
             NewConversationView { conversation in
@@ -152,6 +158,13 @@ struct WorkspaceView: View {
                             Text("\(workspace.memberCount)")
                         } label: {
                             Label("Members", systemImage: "person.2")
+                        }
+                    }
+                    if workspace.myRole.isManager {
+                        Button {
+                            showInvite = true
+                        } label: {
+                            Label("Invite people", systemImage: "person.badge.plus")
                         }
                     }
                 }
