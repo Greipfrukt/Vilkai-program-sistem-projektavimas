@@ -25,6 +25,7 @@ struct MembersView: View {
             }
             ForEach(members) { member in
                 HStack {
+                    OnlineDot(online: store.online.contains(member.userId))
                     VStack(alignment: .leading) {
                         Text(member.displayName)
                         if let email = member.email {

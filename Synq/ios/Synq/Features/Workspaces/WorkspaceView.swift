@@ -126,6 +126,9 @@ struct WorkspaceView: View {
                             HStack {
                                 Label(conversation.name, systemImage: conversation.type == .group ? "person.2" : "person")
                                     .bold(conversation.unreadCount > 0)
+                                if conversation.type == .direct {
+                                    OnlineDot(online: isOnline(conversation))
+                                }
                                 Spacer()
                                 UnreadBadge(conversation: conversation)
                             }
@@ -161,6 +164,11 @@ struct WorkspaceView: View {
                     .buttonStyle(.borderedProminent)
             }
         }
+    }
+
+    private func isOnline(_ conversation: Conversation) -> Bool {
+        let other = conversation.participants?.first { $0.userId != session.user?.id }
+        return other.map { store.online.contains($0.userId) } ?? false
     }
 
     @ToolbarContentBuilder

@@ -17,6 +17,7 @@ final class WorkspaceStore {
     private(set) var channels: [Channel] = []
     private(set) var conversations: [Conversation] = []
     private(set) var archivedChannelIds: Set<UUID> = []
+    private(set) var online: Set<UUID> = []
     private(set) var loaded = false
     var error: String?
 
@@ -45,6 +46,7 @@ final class WorkspaceStore {
         loaded = true
         await loadChannels()
         await loadConversations()
+        await loadPresence()
     }
 
     func select(_ id: UUID) async {
@@ -52,8 +54,10 @@ final class WorkspaceStore {
         remember(id)
         channels = []
         conversations = []
+        online = []
         await loadChannels()
         await loadConversations()
+        await loadPresence()
     }
 
     func loadChannels() async {
@@ -79,6 +83,11 @@ final class WorkspaceStore {
         }
     }
 
+    func loadPresence() async {
+        guard let id = selectedId, let list = try? await api.presence(in: id) else { return }
+        online = Set(list.filter { $0.status == .online }.map(\.userId))
+    }
+
     func conversation(_ id: UUID) -> Conversation? {
         conversations.first { $0.id == id }
     }
@@ -92,6 +101,12 @@ final class WorkspaceStore {
         case .channelUpdated(let channelId, let archived):
             if archived { archivedChannelIds.insert(channelId) }
             refresh(channels: true)
+        case .presence(let presence):
+            if presence.status == .online {
+                online.insert(presence.userId)
+            } else {
+                online.remove(presence.userId)
+            }
         default:
             break
         }

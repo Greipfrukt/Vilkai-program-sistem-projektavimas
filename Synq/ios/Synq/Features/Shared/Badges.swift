@@ -1,5 +1,5 @@
 //
-//  UnreadBadge.swift
+//  Badges.swift
 //  Synq
 //
 //  Created by Augustinas Punis on 10/12/2026.
@@ -20,5 +20,15 @@ struct UnreadBadge: View {
                 .padding(.vertical, 2)
                 .background(conversation.mentionCount > 0 ? Color.red : Color.blue, in: Capsule())
         }
+    }
+}
+
+struct OnlineDot: View {
+    let online: Bool
+
+    var body: some View {
+        Circle()
+            .fill(online ? Color.green : Color.gray.opacity(0.4))
+            .frame(width: 8, height: 8)
     }
 }
