@@ -15,9 +15,11 @@ import { useLivePresence } from '../presence/queries'
 import { MyInvitationsList } from '../invitations/MyInvitations'
 import { NotificationsNavItem } from '../notifications/NotificationsNavItem'
 import { SearchNavItem } from '../search/SearchNavItem'
+import { AccessRemoved } from './AccessRemoved'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
 import { rememberWorkspace } from './lastWorkspace'
 import { canManageWorkspace, forgetOtherWorkspaces, useWorkspace, type Workspace } from './queries'
+import { useAccessRevoked } from './useAccessRevoked'
 import { WorkspaceRail } from './WorkspaceRail'
 
 /** Kontekstas vaikiniams maršrutams: <Outlet context={workspace} />. */
@@ -50,6 +52,7 @@ export function WorkspaceLayout() {
   useRealtimeWorkspace(workspaceId)
   useLiveMessages(workspaceId)
   useLivePresence(workspaceId)
+  const accessRevoked = useAccessRevoked(workspaceId)
 
   // Perjungus workspace išmetami kito workspace kanalai, nariai ir t.t. –
   // jie nebus parodyti net trumpam ir nebus siunčiamos jų užklausos.
@@ -91,7 +94,11 @@ export function WorkspaceLayout() {
 
   return (
     <Shell sidebar={<WorkspaceSidebar workspace={workspace} />}>
-      <Outlet key={workspace.id} context={{ workspace } satisfies WorkspaceOutletContext} />
+      {accessRevoked ? (
+        <AccessRemoved workspaceId={workspace.id} />
+      ) : (
+        <Outlet key={workspace.id} context={{ workspace } satisfies WorkspaceOutletContext} />
+      )}
     </Shell>
   )
 }
