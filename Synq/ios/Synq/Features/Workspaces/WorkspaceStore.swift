@@ -98,6 +98,8 @@ final class WorkspaceStore {
             refresh(channels: false)
         case .conversationCreated, .resync:
             refresh(channels: true)
+        case .accessRevoked:
+            Task { await load() }
         case .channelUpdated(let channelId, let archived):
             if archived { archivedChannelIds.insert(channelId) }
             refresh(channels: true)

@@ -24,6 +24,8 @@ struct WorkspaceView: View {
     @State private var showInvite = false
     @State private var confirmLeave = false
     @State private var leaveError: String?
+    @State private var showOffline = false
+    @State private var revoked = false
 
     init(api: APIClient) {
         _store = State(initialValue: WorkspaceStore(api: api))
@@ -47,11 +49,40 @@ struct WorkspaceView: View {
                     )
                 }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if showOffline {
+                Text("Disconnected. Reconnecting…")
+                    .font(.footnote)
+                    .frame(maxWidth: .infinity)
+                    .padding(6)
+                    .background(.yellow.opacity(0.4))
+            }
+        }
+        .task(id: realtime.status) {
+            // trumpo persijungimo nerodom
+            guard realtime.status != .online else {
+                showOffline = false
+                return
+            }
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled && store.selectedId != nil {
+                showOffline = true
+            }
+        }
+        .alert("Access removed", isPresented: $revoked) {
+            Button("OK") {}
+        } message: {
+            Text("You no longer have access to this workspace or conversation.")
+        }
         .task { await store.load() }
         .onAppear {
             guard subscription == nil else { return }
-            subscription = realtime.subscribe { [store] event in
+            subscription = realtime.subscribe { event in
                 store.handle(event)
+                if case .accessRevoked = event {
+                    path = NavigationPath()
+                    revoked = true
+                }
             }
         }
         .task(id: store.selectedId) {

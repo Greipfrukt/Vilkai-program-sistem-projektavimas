@@ -57,15 +57,6 @@ struct ConversationView: View {
                 }
             }
         }
-        .safeAreaInset(edge: .top) {
-            if realtime.status != .online {
-                Text("Connecting…")
-                    .font(.caption)
-                    .frame(maxWidth: .infinity)
-                    .padding(4)
-                    .background(.yellow.opacity(0.3))
-            }
-        }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.loadLatest() }
