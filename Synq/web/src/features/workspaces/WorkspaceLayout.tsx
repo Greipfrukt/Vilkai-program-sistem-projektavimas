@@ -14,6 +14,7 @@ import { ConversationSidebarSection } from '../conversation/ConversationSidebarS
 import { useLiveMessages } from '../conversation/useLiveMessages'
 import { useLivePresence } from '../presence/queries'
 import { MyInvitationsList } from '../invitations/MyInvitations'
+import { NotificationsNavItem } from '../notifications/NotificationsNavItem'
 import { SearchNavItem } from '../search/SearchNavItem'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
 import { rememberWorkspace } from './lastWorkspace'
@@ -115,6 +116,7 @@ function WorkspaceSidebar({ workspace }: { workspace: Workspace }) {
             <span className="nav-item__label">Overview</span>
           </NavLink>
           <SearchNavItem workspaceId={workspace.id} />
+          <NotificationsNavItem workspaceId={workspace.id} />
           <NavLink to={`${base}/members`} className="nav-item">
             <span className="nav-item__icon" aria-hidden>
               @
