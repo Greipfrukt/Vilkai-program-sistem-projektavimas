@@ -6,7 +6,6 @@ import { Button } from '../../components/Button'
 import { EmptyState } from '../../components/EmptyState'
 import { LoadingScreen } from '../../components/Spinner'
 import { AppLayout, Page } from '../../layout/AppLayout'
-import { ConnectionBanner } from '../../realtime/ConnectionBanner'
 import { useRealtimeWorkspace } from '../../realtime/realtimeContext'
 import { UserMenu } from '../auth/UserMenu'
 import { ChannelSidebarSection } from '../channels/ChannelSidebarSection'
@@ -92,7 +91,6 @@ export function WorkspaceLayout() {
 
   return (
     <Shell sidebar={<WorkspaceSidebar workspace={workspace} />}>
-      <ConnectionBanner />
       <Outlet key={workspace.id} context={{ workspace } satisfies WorkspaceOutletContext} />
     </Shell>
   )

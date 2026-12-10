@@ -1,5 +1,5 @@
 import { useRef, type ReactNode } from 'react'
-import { ConnectionBanner } from '../components/ConnectionBanner'
+import { ConnectionBanner } from '../realtime/ConnectionBanner'
 import { useAnnouncement, usePageTitle, useRouteFocus } from './useRouteFocus'
 import './layout.css'
 
