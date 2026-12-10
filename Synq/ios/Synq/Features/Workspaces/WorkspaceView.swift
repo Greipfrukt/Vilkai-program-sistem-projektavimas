@@ -24,7 +24,7 @@ struct WorkspaceView: View {
                 .navigationTitle(store.selected?.name ?? "Synq")
                 .toolbar { toolbar }
                 .navigationDestination(for: Channel.self) { channel in
-                    ChannelView(channel: channel)
+                    ChannelView(channel: channel, api: store.api)
                 }
         }
         .task { await store.load() }
