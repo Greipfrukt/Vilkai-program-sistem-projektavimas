@@ -31,6 +31,9 @@ struct LoginView: View {
                 if let error {
                     Text(error)
                         .foregroundStyle(.red)
+                } else if session.expired {
+                    Text("Your session has expired. Please sign in again.")
+                        .foregroundStyle(.secondary)
                 }
 
                 Section {

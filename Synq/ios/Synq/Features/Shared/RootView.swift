@@ -18,6 +18,17 @@ struct RootView: View {
             LoginView()
         case .signedIn:
             WorkspaceView(api: session.api)
+        case .unreachable(let message):
+            ContentUnavailableView {
+                Label("Can't reach Synq", systemImage: "wifi.slash")
+            } description: {
+                Text(message)
+            } actions: {
+                Button("Try again") {
+                    Task { await session.restore() }
+                }
+                .buttonStyle(.borderedProminent)
+            }
         }
     }
 }

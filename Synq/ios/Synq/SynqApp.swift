@@ -10,7 +10,7 @@ import SynqKit
 
 @main
 struct SynqApp: App {
-    @State private var session = SessionStore(api: APIClient(baseURL: Config.apiBaseURL))
+    @State private var session = SessionStore(api: APIClient(baseURL: Config.apiBaseURL, transport: SessionTransport()))
 
     var body: some Scene {
         WindowGroup {
