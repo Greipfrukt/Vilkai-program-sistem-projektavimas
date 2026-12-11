@@ -143,6 +143,12 @@ function WorkspaceSidebar({ workspace }: { workspace: Workspace }) {
 /** / – vartotojas be workspace mato kvietimą sukurti pirmą. */
 export function NoWorkspaces() {
   const [creating, setCreating] = useState(false)
+  const queryClient = useQueryClient()
+
+  useEffect(() => {
+    forgetOtherWorkspaces(queryClient, '')
+  }, [queryClient])
+
   return (
     <Shell>
       <Page title="Synq">

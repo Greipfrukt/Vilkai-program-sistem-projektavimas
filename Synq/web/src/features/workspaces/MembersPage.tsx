@@ -9,8 +9,14 @@ import { Spinner } from '../../components/Spinner'
 import { SelectField, TextField } from '../../components/TextField'
 import { useDebouncedValue } from '../../components/useDebouncedValue'
 import { Page } from '../../layout/AppLayout'
-import { keys, ROLE_LABEL, useMembers, type MemberSort, type WorkspaceRole } from './queries'
+import { useCurrentUser } from '../auth/authContext'
 import { useOnlineUsers } from '../presence/queries'
+import { LeaveWorkspaceDialog } from './LeaveWorkspaceDialog'
+import { MemberActions } from './MemberActions'
+import { memberActions } from './memberPermissions'
+import { keys, ROLE_LABEL, useMembers, type Member, type MemberSort, type WorkspaceRole } from './queries'
+import { RemoveMemberDialog } from './RemoveMemberDialog'
+import { TransferOwnershipDialog } from './TransferOwnershipDialog'
 import type { WorkspaceOutletContext } from './WorkspaceLayout'
 
 const PAGE_SIZE = 50
@@ -25,11 +31,15 @@ const SORT_OPTIONS: { value: MemberSort; label: string }[] = [
 /** /w/:workspaceId/members – narių sąrašas su paieška, rolės filtru ir rikiavimu (FR-008). */
 export function MembersPage() {
   const { workspace } = useOutletContext<WorkspaceOutletContext>()
+  const me = useCurrentUser()
   const online = useOnlineUsers(workspace.id)
   const [search, setSearch] = useState('')
   const [role, setRole] = useState<WorkspaceRole | ''>('')
   const [sort, setSort] = useState<MemberSort>('displayName')
   const [offset, setOffset] = useState(0)
+  const [removing, setRemoving] = useState<Member | null>(null)
+  const [newOwner, setNewOwner] = useState<Member | null>(null)
+  const [leaving, setLeaving] = useState(false)
   const q = useDebouncedValue(search.trim())
 
   const { data, error, isPending, isFetching } = useMembers(workspace.id, {
@@ -55,12 +65,27 @@ export function MembersPage() {
     setOffset(0)
   }
 
+  function onRemoved() {
+    setRemoving(null)
+    if (data?.items.length === 1 && offset > 0) setOffset(Math.max(0, offset - PAGE_SIZE))
+  }
+
   const filtered = Boolean(q || role)
   const from = data && data.items.length > 0 ? data.offset + 1 : 0
   const to = data ? data.offset + data.items.length : 0
 
   return (
-    <Page title="Members" actions={isFetching && !isPending ? <Spinner label="Updating" /> : null}>
+    <Page
+      title="Members"
+      actions={
+        <>
+          {isFetching && !isPending && <Spinner label="Updating" />}
+          <Button variant="secondary" size="sm" onClick={() => setLeaving(true)}>
+            Leave workspace
+          </Button>
+        </>
+      }
+    >
       <div className="members-toolbar">
         <TextField
           label="Search"
@@ -111,7 +136,10 @@ export function MembersPage() {
               <li key={m.userId} className="member-row">
                 <Avatar name={m.displayName} colorKey={m.userId} size={36} online={online.has(m.userId)} />
                 <div style={{ minWidth: 0 }}>
-                  <div className="member-row__name">{m.displayName}</div>
+                  <div className="member-row__name">
+                    {m.displayName}
+                    {m.userId === me.id && <span className="muted"> (you)</span>}
+                  </div>
                   {/* El. paštas ateina tik savininkui ir administratoriams */}
                   {m.email && <div className="member-row__email muted">{m.email}</div>}
                 </div>
@@ -119,6 +147,13 @@ export function MembersPage() {
                 <span className="member-row__joined muted" title={new Date(m.joinedAtUtc).toLocaleString()}>
                   Joined {new Date(m.joinedAtUtc).toLocaleDateString()}
                 </span>
+                <MemberActions
+                  workspaceId={workspace.id}
+                  member={m}
+                  actions={memberActions({ userId: me.id, role: workspace.myRole }, m)}
+                  onMakeOwner={() => setNewOwner(m)}
+                  onRemove={() => setRemoving(m)}
+                />
               </li>
             ))}
           </ul>
@@ -147,6 +182,25 @@ export function MembersPage() {
           </div>
         </>
       )}
+
+      {removing && (
+        <RemoveMemberDialog
+          key={removing.userId}
+          workspace={workspace}
+          member={removing}
+          onRemoved={onRemoved}
+          onClose={() => setRemoving(null)}
+        />
+      )}
+      {newOwner && (
+        <TransferOwnershipDialog
+          key={newOwner.userId}
+          workspace={workspace}
+          member={newOwner}
+          onClose={() => setNewOwner(null)}
+        />
+      )}
+      {leaving && <LeaveWorkspaceDialog workspace={workspace} onClose={() => setLeaving(false)} />}
     </Page>
   )
 }
