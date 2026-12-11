@@ -33,6 +33,7 @@ export class RealtimeSocket {
   private heartbeatTimer: ReturnType<typeof setInterval> | null = null
   private reconnectTimer: ReturnType<typeof setTimeout> | null = null
   private attempt = 0
+  private revocationAnnounced = false
 
   constructor(options: RealtimeSocketOptions = {}) {
     this.options = options
@@ -53,6 +54,7 @@ export class RealtimeSocket {
     socket.onmessage = (event) => this.handleMessage(event)
     socket.onclose = (event) => this.handleClose(socket, event.code)
     this.socket = socket
+    this.revocationAnnounced = false
     this.setStatus('connecting')
   }
 
@@ -101,6 +103,11 @@ export class RealtimeSocket {
       }
     } else if (frame.type === 'workspace.selected' && frame.payload.workspaceId === this.workspaceId) {
       this.setStatus('ready')
+    } else if (frame.type === 'access.revoked' && frame.payload.scope === 'WORKSPACE') {
+      this.revocationAnnounced = true
+      if (frame.payload.id === this.workspaceId) {
+        this.workspaceId = null
+      }
     }
     this.options.onFrame?.(frame)
   }
@@ -111,7 +118,8 @@ export class RealtimeSocket {
     }
     this.socket = null
     this.stopHeartbeat()
-    const action = closeAction(code)
+    const alreadyHandled = code === CloseCode.WorkspaceAccessRevoked && this.revocationAnnounced
+    const action: CloseAction = alreadyHandled ? { kind: 'reconnect-now' } : closeAction(code)
     const delay = this.reconnectDelay(action)
     if (delay === null) {
       this.setStatus('closed')

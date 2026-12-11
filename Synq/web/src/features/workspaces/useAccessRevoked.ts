@@ -25,8 +25,11 @@ export function useAccessRevoked(workspaceId: string): boolean {
     const event = frame.payload
 
     if (event.scope === 'WORKSPACE') {
-      void queryClient.invalidateQueries({ queryKey: keys.myWorkspaces })
-      if (event.id !== workspaceId) return
+      if (event.id !== workspaceId) {
+        void queryClient.invalidateQueries({ queryKey: keys.myWorkspaces })
+        return
+      }
+      void queryClient.resetQueries({ queryKey: keys.myWorkspaces })
       toast.show({ kind: 'info', message: 'You no longer have access to this workspace.' })
       navigate('/', { replace: true })
       queryClient.removeQueries({ predicate: (query) => isRevokedKey(query.queryKey, workspaceId, event) })
