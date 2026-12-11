@@ -7,13 +7,14 @@ type Props = {
   workspaceId: string
   member: Member
   actions: Actions
+  onMakeOwner: () => void
   onRemove: () => void
 }
 
-export function MemberActions({ workspaceId, member, actions, onRemove }: Props) {
+export function MemberActions({ workspaceId, member, actions, onMakeOwner, onRemove }: Props) {
   const changeRole = useChangeMemberRole(workspaceId)
   const toast = useToast()
-  const { newRole, canRemove } = actions
+  const { newRole, canMakeOwner, canRemove } = actions
 
   async function onChangeRole() {
     if (!newRole) return
@@ -36,6 +37,11 @@ export function MemberActions({ workspaceId, member, actions, onRemove }: Props)
           onClick={() => void onChangeRole()}
         >
           Make {ROLE_LABEL[newRole].toLowerCase()}
+        </Button>
+      )}
+      {canMakeOwner && (
+        <Button variant="ghost" size="sm" aria-label={`Make owner: ${member.displayName}`} onClick={onMakeOwner}>
+          Make owner
         </Button>
       )}
       {canRemove && (

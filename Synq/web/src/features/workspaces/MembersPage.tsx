@@ -11,10 +11,12 @@ import { useDebouncedValue } from '../../components/useDebouncedValue'
 import { Page } from '../../layout/AppLayout'
 import { useCurrentUser } from '../auth/authContext'
 import { useOnlineUsers } from '../presence/queries'
+import { LeaveWorkspaceDialog } from './LeaveWorkspaceDialog'
 import { MemberActions } from './MemberActions'
 import { memberActions } from './memberPermissions'
 import { keys, ROLE_LABEL, useMembers, type Member, type MemberSort, type WorkspaceRole } from './queries'
 import { RemoveMemberDialog } from './RemoveMemberDialog'
+import { TransferOwnershipDialog } from './TransferOwnershipDialog'
 import type { WorkspaceOutletContext } from './WorkspaceLayout'
 
 const PAGE_SIZE = 50
@@ -36,6 +38,8 @@ export function MembersPage() {
   const [sort, setSort] = useState<MemberSort>('displayName')
   const [offset, setOffset] = useState(0)
   const [removing, setRemoving] = useState<Member | null>(null)
+  const [newOwner, setNewOwner] = useState<Member | null>(null)
+  const [leaving, setLeaving] = useState(false)
   const q = useDebouncedValue(search.trim())
 
   const { data, error, isPending, isFetching } = useMembers(workspace.id, {
@@ -71,7 +75,17 @@ export function MembersPage() {
   const to = data ? data.offset + data.items.length : 0
 
   return (
-    <Page title="Members" actions={isFetching && !isPending ? <Spinner label="Updating" /> : null}>
+    <Page
+      title="Members"
+      actions={
+        <>
+          {isFetching && !isPending && <Spinner label="Updating" />}
+          <Button variant="secondary" size="sm" onClick={() => setLeaving(true)}>
+            Leave workspace
+          </Button>
+        </>
+      }
+    >
       <div className="members-toolbar">
         <TextField
           label="Search"
@@ -137,6 +151,7 @@ export function MembersPage() {
                   workspaceId={workspace.id}
                   member={m}
                   actions={memberActions({ userId: me.id, role: workspace.myRole }, m)}
+                  onMakeOwner={() => setNewOwner(m)}
                   onRemove={() => setRemoving(m)}
                 />
               </li>
@@ -177,6 +192,15 @@ export function MembersPage() {
           onClose={() => setRemoving(null)}
         />
       )}
+      {newOwner && (
+        <TransferOwnershipDialog
+          key={newOwner.userId}
+          workspace={workspace}
+          member={newOwner}
+          onClose={() => setNewOwner(null)}
+        />
+      )}
+      {leaving && <LeaveWorkspaceDialog workspace={workspace} onClose={() => setLeaving(false)} />}
     </Page>
   )
 }
