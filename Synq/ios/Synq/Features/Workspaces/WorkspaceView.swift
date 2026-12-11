@@ -87,8 +87,8 @@ struct WorkspaceView: View {
         }
         .task(id: store.selectedId) {
             guard let id = store.selectedId else { return }
-            realtime.onSignInRequired = { [session] in
-                Task { await session.signOut() }
+            realtime.onSignInRequired = {
+                NotificationCenter.default.post(name: .signInRequired, object: nil)
             }
             realtime.start(workspaceId: id)
         }

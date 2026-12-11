@@ -119,7 +119,9 @@ final class RealtimeClient {
                 }
             } catch {
                 guard socket === self.socket else { return }
-                closed(code: socket.closeCode.rawValue)
+                // pasibaigusi sesija: gateway atmeta upgrade su HTTP 401, close kodo nėra
+                let status = (socket.response as? HTTPURLResponse)?.statusCode
+                closed(code: status == 401 ? 4001 : socket.closeCode.rawValue)
                 return
             }
         }
