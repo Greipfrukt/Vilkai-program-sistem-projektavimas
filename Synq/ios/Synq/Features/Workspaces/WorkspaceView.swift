@@ -79,7 +79,7 @@ struct WorkspaceView: View {
             guard subscription == nil else { return }
             subscription = realtime.subscribe { event in
                 store.handle(event)
-                if case .accessRevoked = event {
+                if case .accessRevoked(let scope, let id) = event, store.revokeAffectsScreen(scope: scope, id: id) {
                     path = NavigationPath()
                     revoked = true
                 }
@@ -231,6 +231,7 @@ struct WorkspaceView: View {
 
     private func leaveWorkspace() async {
         guard let workspace = store.selected, let userId = session.user?.id else { return }
+        store.markLeft(workspace.id)
         do {
             try await store.api.removeMember(userId, from: workspace.id)
             await store.load()

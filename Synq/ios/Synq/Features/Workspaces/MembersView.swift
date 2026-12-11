@@ -19,6 +19,7 @@ struct MembersView: View {
     @State private var loaded = false
     @State private var error: String?
     @State private var transferTo: Member?
+    @State private var removing: Member?
 
     var body: some View {
         List {
@@ -54,7 +55,7 @@ struct MembersView: View {
                 .swipeActions {
                     if canRemove(member) {
                         Button("Remove", role: .destructive) {
-                            Task { await remove(member) }
+                            removing = member
                         }
                     }
                 }
@@ -66,6 +67,19 @@ struct MembersView: View {
             } else if members.isEmpty && !search.isEmpty {
                 ContentUnavailableView.search(text: search)
             }
+        }
+        .confirmationDialog(
+            "Remove \(removing?.displayName ?? "") from the workspace?",
+            isPresented: Binding(get: { removing != nil }, set: { if !$0 { removing = nil } }),
+            titleVisibility: .visible
+        ) {
+            Button("Remove", role: .destructive) {
+                if let member = removing {
+                    Task { await remove(member) }
+                }
+            }
+        } message: {
+            Text("They will lose access to all channels and messages here.")
         }
         .confirmationDialog(
             "Make \(transferTo?.displayName ?? "") the owner?",
@@ -133,7 +147,7 @@ struct MembersView: View {
         }
         if canRemove(member) {
             Button("Remove from workspace", role: .destructive) {
-                Task { await remove(member) }
+                removing = member
             }
         }
     }

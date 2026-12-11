@@ -18,6 +18,9 @@ final class WorkspaceStore {
     private(set) var conversations: [Conversation] = []
     private(set) var archivedChannelIds: Set<UUID> = []
     private(set) var online: Set<UUID> = []
+    var openConversationId: UUID?
+    // iš kur išėjom patys, kad access.revoked nerodytų pranešimo
+    private var leftIds: Set<UUID> = []
     private(set) var loaded = false
     var error: String?
 
@@ -90,6 +93,15 @@ final class WorkspaceStore {
     func loadPresence() async {
         guard let id = selectedId, let list = try? await api.presence(in: id), id == selectedId else { return }
         online = Set(list.filter { $0.status == .online }.map(\.userId))
+    }
+
+    func markLeft(_ id: UUID) {
+        leftIds.insert(id)
+    }
+
+    func revokeAffectsScreen(scope: String, id: UUID) -> Bool {
+        guard !leftIds.contains(id) else { return false }
+        return scope == "WORKSPACE" ? id == selectedId : id == openConversationId
     }
 
     func conversation(_ id: UUID) -> Conversation? {

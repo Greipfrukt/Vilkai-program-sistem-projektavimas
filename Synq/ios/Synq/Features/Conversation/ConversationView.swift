@@ -68,11 +68,15 @@ struct ConversationView: View {
             await store.loadConversations()
         }
         .onAppear {
+            store.openConversationId = model.conversationId
             subscription = realtime.subscribe { [model] event in
                 model.handle(event)
             }
         }
         .onDisappear {
+            if store.openConversationId == model.conversationId {
+                store.openConversationId = nil
+            }
             if let subscription {
                 realtime.unsubscribe(subscription)
             }

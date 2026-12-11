@@ -127,6 +127,7 @@ struct ChannelView: View {
 
     private func leave() async {
         guard let userId = session.user?.id else { return }
+        store.markLeft(channel.id)
         do {
             try await store.api.removeParticipant(userId, from: channel.id)
             await store.loadChannels()
