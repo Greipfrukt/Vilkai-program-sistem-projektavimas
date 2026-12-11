@@ -234,6 +234,43 @@ public sealed class RealtimeTests(InfrastructureFixture infra) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Signed_out_session_is_closed_with_4001_on_next_heartbeat()
+    {
+        var alice = await _host.UserAsync("Alice");
+        var sessionId = Guid.NewGuid();
+        await using var ws = await _host.ConnectWsAsync(alice, sessionId);
+        await ws.ReceiveAsync("session.ready");
+
+        // Kol sesija galioja – heartbeat'ai prisijungimo neuždaro.
+        await ws.SendAsync("heartbeat", new { });
+        await ws.ReceiveAsync("heartbeat.ack");
+
+        _host.Sessions.Revoke(sessionId);
+        await ws.SendAsync("heartbeat", new { });
+        Assert.Equal((WebSocketCloseStatus)CloseCodes.SessionInvalid, await ws.WaitForCloseAsync());
+    }
+
+    [Fact]
+    public async Task Unknown_session_state_keeps_socket_open_when_auth_is_down()
+    {
+        await using var host = new MessagingHost(infra, rateLimit: false);
+        host.Sessions.Unavailable = true;
+        var alice = await host.UserAsync("Alice");
+        await using var ws = await host.ConnectWsAsync(alice);
+        await ws.ReceiveAsync("session.ready");
+
+        for (var i = 0; i < 3; i++)
+        {
+            await ws.SendAsync("heartbeat", new { });
+            await ws.ReceiveAsync("heartbeat.ack");
+        }
+        // Prisijungimas vis dar gyvas: dar vienas heartbeat gauna atsakymą.
+        await ws.AssertNoFrameAsync("error", TimeSpan.FromMilliseconds(500));
+        await ws.SendAsync("heartbeat", new { });
+        await ws.ReceiveAsync("heartbeat.ack");
+    }
+
+    [Fact]
     public async Task Stopping_the_instance_closes_sockets_with_1001()
     {
         await using var host = new MessagingHost(infra);

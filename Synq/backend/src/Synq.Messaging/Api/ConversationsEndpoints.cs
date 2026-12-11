@@ -87,12 +87,11 @@ public static class ConversationsEndpoints
 
         var type = others.Count == 1 ? ConversationType.Direct : ConversationType.Group;
         var directKey = type == ConversationType.Direct ? DirectKey(me, others[0]) : null;
-
-        if (directKey is not null && await FindDirectAsync(db, workspaceId, directKey, ct) is { } existing)
-            return Results.Ok(await views.ToDtoAsync(existing, me, ct));
-
         var everyone = new List<Guid> { me };
         everyone.AddRange(others);
+
+        if (directKey is not null && await FindDirectAsync(db, workspaceId, directKey, ct) is { } existing)
+            return Results.Ok(await views.ToDtoAsync(await RestoreDirectParticipantsAsync(db, outbox, time, existing, everyone, ct), me, ct));
 
         for (var attempt = 1; ; attempt++)
         {
@@ -103,7 +102,7 @@ public static class ConversationsEndpoints
             db.ChangeTracker.Clear();
             // Abu vartotojai vienu metu kūrė tą patį DM – laimėjo kitas.
             if (directKey is not null && await FindDirectAsync(db, workspaceId, directKey, ct) is { } winner)
-                return Results.Ok(await views.ToDtoAsync(winner, me, ct));
+                return Results.Ok(await views.ToDtoAsync(await RestoreDirectParticipantsAsync(db, outbox, time, winner, everyone, ct), me, ct));
             if (attempt == 3)
                 throw new InvalidOperationException("Conversation creation kept conflicting with membership changes.");
         }
@@ -154,6 +153,57 @@ public static class ConversationsEndpoints
         catch (DbUpdateException ex) when (directKey is not null && ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
         {
             return null;
+        }
+    }
+
+    /// <summary>
+    /// Grąžinamas esamas DM turi būti naudojamas: pašalinus narį <c>ProjectionConsumer</c> ištrina jo dalyvio eilutes,
+    /// o DirectKey unikalus, todėl grįžęs narys naujo DM sukurti negali. Trūkstami dalyviai pridedami atgal
+    /// (senos žinutės jiems nepažymimos neperskaitytomis) ir jiems siunčiamas conversation.created (WS prenumerata).
+    /// Narystės „paliečiamos“ kaip <see cref="TryInsertAsync"/> – lygiagretus pašalinimas sukelia konfliktą ir kartojimą.
+    /// </summary>
+    private static async Task<Conversation> RestoreDirectParticipantsAsync(
+        MessagingDbContext db, OutboxWriter outbox, TimeProvider time, Conversation existing, List<Guid> everyone, CancellationToken ct)
+    {
+        for (var attempt = 1; ; attempt++)
+        {
+            var present = await db.Participants
+                .Where(p => p.ConversationId == existing.Id && everyone.Contains(p.UserId))
+                .Select(p => p.UserId)
+                .ToListAsync(ct);
+            var missing = everyone.Except(present).ToList();
+            if (missing.Count == 0)
+                return existing;
+
+            var members = await db.WorkspaceMembers
+                .Where(m => m.WorkspaceId == existing.WorkspaceId && missing.Contains(m.UserId))
+                .ToListAsync(ct);
+            if (members.Any(m => !m.Active))
+                throw new ApiException(ErrorCodes.NotAMember);
+            foreach (var member in members)
+                db.Entry(member).Property(m => m.MembershipVersion).IsModified = true;
+
+            var now = time.UtcNowMs();
+            var lastSeq = await db.Conversations.Where(c => c.Id == existing.Id).Select(c => c.LastSeq).SingleAsync(ct);
+            foreach (var userId in missing)
+                db.Participants.Add(new ConversationParticipant
+                {
+                    ConversationId = existing.Id, UserId = userId, JoinedAtUtc = now, LastReadSeq = lastSeq,
+                });
+            outbox.Enqueue(db, EventTypes.ConversationCreated, existing.Id, existing.WorkspaceId,
+                new ConversationCreated(existing.Id, existing.Type, missing));
+
+            try
+            {
+                await db.SaveChangesAsync(ct);
+                return existing;
+            }
+            catch (DbUpdateException ex) when (attempt < 3 &&
+                (ex is DbUpdateConcurrencyException || ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation }))
+            {
+                // Kita užklausa ką tik pridėjo tą patį dalyvį arba lygiagrečiai pasikeitė narystė – tikriname iš naujo.
+                db.ChangeTracker.Clear();
+            }
         }
     }
 

@@ -48,6 +48,11 @@ builder.Services.AddHostedService<HeartbeatMonitor>();
 builder.Services.AddSynqInternalClient(PresenceClient.ClientName, config["Services:Presence"] ?? "http://presence:8080");
 builder.Services.AddSingleton<IPresenceClient, PresenceClient>();
 builder.Services.AddSingleton<IConnectionHooks, PresenceHooks>();
+
+// Sesijos tikrinimas per heartbeat: atsijungus WS uždaromas su 4001.
+builder.Services.AddSynqInternalClient(AuthSessionCheck.ClientName, config["Services:Auth"] ?? "http://auth:8080");
+builder.Services.AddSingleton<ISessionCheck, AuthSessionCheck>();
+builder.Services.AddSingleton<IConnectionHooks, SessionHooks>();
 if (RabbitMqOptions.From(config).Enabled)
     builder.Services.AddHostedService<LiveEventFanout>();
 
