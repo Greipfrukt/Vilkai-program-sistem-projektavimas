@@ -111,12 +111,24 @@
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
-  gap: 12px;
+  gap: 4px 12px;
   padding: 10px 14px;
 }
 
 .member-row + .member-row {
   border-top: 1px solid var(--c-border);
+}
+
+.member-row__actions {
+  display: flex;
+  flex-wrap: wrap;
+  grid-column: 2 / -1;
+  gap: 4px;
+  margin-left: -10px;
+}
+
+.member-row__actions:empty {
+  display: none;
 }
 
 .member-row__name {
@@ -136,6 +148,15 @@
 .member-row__joined {
   font-size: 13px;
   white-space: nowrap;
+}
+
+@media (max-width: 760px) {
+  .member-row {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+  }
+  .member-row__joined {
+    display: none;
+  }
 }
 
 .pager {
