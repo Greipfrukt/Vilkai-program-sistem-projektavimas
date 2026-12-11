@@ -1,0 +1,207 @@
+//
+//  WorkspaceView.swift
+//  Synq
+//
+//  Created by Augustinas Punis on 10/12/2026.
+//
+
+import SwiftUI
+import SynqKit
+
+struct WorkspaceView: View {
+    @Environment(SessionStore.self) private var session
+    @Environment(\.scenePhase) private var scenePhase
+
+    @State private var store: WorkspaceStore
+    @State private var realtime: RealtimeClient
+    @State private var path = NavigationPath()
+    @State private var subscription: UUID?
+    @State private var showAccount = false
+    @State private var showNewWorkspace = false
+    @State private var showNewChannel = false
+    @State private var showNewConversation = false
+
+    init(api: APIClient) {
+        _store = State(initialValue: WorkspaceStore(api: api))
+        _realtime = State(initialValue: RealtimeClient(baseURL: api.baseURL))
+    }
+
+    var body: some View {
+        NavigationStack(path: $path) {
+            content
+                .navigationTitle(store.selected?.name ?? "Synq")
+                .toolbar { toolbar }
+                .navigationDestination(for: Channel.self) { channel in
+                    ChannelView(channel: channel)
+                }
+                .navigationDestination(for: Conversation.self) { conversation in
+                    ConversationView(
+                        conversationId: conversation.id,
+                        title: conversation.name,
+                        placeholder: "Message \(conversation.name)",
+                        api: store.api
+                    )
+                }
+        }
+        .task { await store.load() }
+        .onAppear {
+            guard subscription == nil else { return }
+            subscription = realtime.subscribe { [store] event in
+                store.handle(event)
+            }
+        }
+        .task(id: store.selectedId) {
+            guard let id = store.selectedId else { return }
+            realtime.onSignInRequired = { [session] in
+                Task { await session.signOut() }
+            }
+            realtime.start(workspaceId: id)
+        }
+        .onDisappear { realtime.stop() }
+        .onChange(of: scenePhase) {
+            // fone socket uždarom, grįžus prisijungiam ir pasivejam
+            if scenePhase == .background {
+                realtime.pause()
+            } else if scenePhase == .active {
+                realtime.resume()
+            }
+        }
+        .sheet(isPresented: $showAccount) {
+            AccountView()
+        }
+        .sheet(isPresented: $showNewWorkspace) {
+            CreateWorkspaceView()
+        }
+        .sheet(isPresented: $showNewChannel) {
+            CreateChannelView()
+        }
+        .sheet(isPresented: $showNewConversation) {
+            NewConversationView { conversation in
+                path.append(conversation)
+            }
+        }
+        .onChange(of: store.selectedId) {
+            path = NavigationPath()
+        }
+        .environment(store)
+        .environment(realtime)
+    }
+
+    @ViewBuilder
+    private var content: some View {
+        if !store.loaded {
+            ProgressView()
+        } else if let workspace = store.selected {
+            List {
+                if let error = store.error {
+                    Text(error).foregroundStyle(.red)
+                }
+                Section("Channels") {
+                    ForEach(store.channels) { channel in
+                        NavigationLink(value: channel) {
+                            HStack {
+                                Label(channel.name, systemImage: channel.visibility == .private ? "lock" : "number")
+                                    .bold((store.conversation(channel.id)?.unreadCount ?? 0) > 0)
+                                Spacer()
+                                UnreadBadge(conversation: store.conversation(channel.id))
+                            }
+                        }
+                    }
+                    NavigationLink {
+                        ChannelCatalogView(workspaceId: workspace.id)
+                    } label: {
+                        Label("Browse channels", systemImage: "magnifyingglass")
+                    }
+                    if workspace.myRole.isManager {
+                        Button {
+                            showNewChannel = true
+                        } label: {
+                            Label("New channel", systemImage: "plus")
+                        }
+                    }
+                }
+                Section("Direct messages") {
+                    ForEach(store.conversations.filter { $0.type != .channel }) { conversation in
+                        NavigationLink(value: conversation) {
+                            HStack {
+                                Label(conversation.name, systemImage: conversation.type == .group ? "person.2" : "person")
+                                    .bold(conversation.unreadCount > 0)
+                                if conversation.type == .direct {
+                                    OnlineDot(online: isOnline(conversation))
+                                }
+                                Spacer()
+                                UnreadBadge(conversation: conversation)
+                            }
+                        }
+                    }
+                    Button {
+                        showNewConversation = true
+                    } label: {
+                        Label("New message", systemImage: "square.and.pencil")
+                    }
+                }
+                Section {
+                    NavigationLink {
+                        MembersView(workspace: workspace)
+                    } label: {
+                        LabeledContent {
+                            Text("\(workspace.memberCount)")
+                        } label: {
+                            Label("Members", systemImage: "person.2")
+                        }
+                    }
+                }
+            }
+            .id(workspace.id)
+            .refreshable { await store.load() }
+        } else {
+            ContentUnavailableView {
+                Label("No workspaces", systemImage: "person.3")
+            } description: {
+                Text(store.error ?? "Create a workspace or ask someone to invite you.")
+            } actions: {
+                Button("Create workspace") { showNewWorkspace = true }
+                    .buttonStyle(.borderedProminent)
+            }
+        }
+    }
+
+    private func isOnline(_ conversation: Conversation) -> Bool {
+        let other = conversation.participants?.first { $0.userId != session.user?.id }
+        return other.map { store.online.contains($0.userId) } ?? false
+    }
+
+    @ToolbarContentBuilder
+    private var toolbar: some ToolbarContent {
+        ToolbarItem(placement: .topBarLeading) {
+            Menu {
+                ForEach(store.workspaces) { workspace in
+                    Button {
+                        Task { await store.select(workspace.id) }
+                    } label: {
+                        if workspace.id == store.selectedId {
+                            Label(workspace.name, systemImage: "checkmark")
+                        } else {
+                            Text(workspace.name)
+                        }
+                    }
+                }
+                Divider()
+                Button {
+                    showNewWorkspace = true
+                } label: {
+                    Label("New workspace", systemImage: "plus")
+                }
+            } label: {
+                Image(systemName: "square.grid.2x2")
+            }
+        }
+        ToolbarItem(placement: .topBarTrailing) {
+            Button {
+                showAccount = true
+            } label: {
+                Image(systemName: "person.crop.circle")
+            }
+        }
+    }
+}
