@@ -6,7 +6,6 @@ import { Button } from '../../components/Button'
 import { EmptyState } from '../../components/EmptyState'
 import { LoadingScreen } from '../../components/Spinner'
 import { AppLayout, Page } from '../../layout/AppLayout'
-import { ConnectionBanner } from '../../realtime/ConnectionBanner'
 import { useRealtimeWorkspace } from '../../realtime/realtimeContext'
 import { UserMenu } from '../auth/UserMenu'
 import { ChannelSidebarSection } from '../channels/ChannelSidebarSection'
@@ -15,10 +14,13 @@ import { useLiveMessages } from '../conversation/useLiveMessages'
 import { useLivePresence } from '../presence/queries'
 import { MyInvitationsList } from '../invitations/MyInvitations'
 import { NotificationsNavItem } from '../notifications/NotificationsNavItem'
+import { useLiveNotifications } from '../notifications/useLiveNotifications'
 import { SearchNavItem } from '../search/SearchNavItem'
+import { AccessRemoved } from './AccessRemoved'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
 import { rememberWorkspace } from './lastWorkspace'
 import { canManageWorkspace, forgetOtherWorkspaces, useWorkspace, type Workspace } from './queries'
+import { useAccessRevoked } from './useAccessRevoked'
 import { WorkspaceRail } from './WorkspaceRail'
 
 /** Kontekstas vaikiniams maršrutams: <Outlet context={workspace} />. */
@@ -51,6 +53,8 @@ export function WorkspaceLayout() {
   useRealtimeWorkspace(workspaceId)
   useLiveMessages(workspaceId)
   useLivePresence(workspaceId)
+  useLiveNotifications()
+  const accessRevoked = useAccessRevoked(workspaceId)
 
   // Perjungus workspace išmetami kito workspace kanalai, nariai ir t.t. –
   // jie nebus parodyti net trumpam ir nebus siunčiamos jų užklausos.
@@ -92,8 +96,11 @@ export function WorkspaceLayout() {
 
   return (
     <Shell sidebar={<WorkspaceSidebar workspace={workspace} />}>
-      <ConnectionBanner />
-      <Outlet key={workspace.id} context={{ workspace } satisfies WorkspaceOutletContext} />
+      {accessRevoked ? (
+        <AccessRemoved workspaceId={workspace.id} />
+      ) : (
+        <Outlet key={workspace.id} context={{ workspace } satisfies WorkspaceOutletContext} />
+      )}
     </Shell>
   )
 }

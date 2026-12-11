@@ -38,6 +38,10 @@ const sessionReady = {
   payload: { sessionId: 's-1', userId: 'u-1', heartbeatIntervalSec: 10 },
 }
 
+function workspaceRevoked(id: string) {
+  return { type: 'access.revoked', payload: { scope: 'WORKSPACE', id } }
+}
+
 function setup() {
   const sockets: FakeSocket[] = []
   const frames: ServerFrame[] = []
@@ -334,6 +338,47 @@ describe('RealtimeSocket reconnect', () => {
     expect(sockets).toHaveLength(2)
     socket().receive(sessionReady)
     expect(socket().sent).toEqual([])
+  })
+
+  it('does not report a revocation twice when the frame came before the close', () => {
+    const { realtime, socket, frames, actions } = setup()
+    realtime.selectWorkspace(WS)
+    realtime.connect()
+    socket().receive(sessionReady)
+    socket().receive(workspaceRevoked(WS))
+    socket().serverClose(4003)
+    expect(frames[frames.length - 1].type).toBe('access.revoked')
+    expect(actions).toEqual(['reconnect-now'])
+    vi.advanceTimersByTime(0)
+    socket().receive(sessionReady)
+    expect(socket().sent).toEqual([])
+  })
+
+  it('keeps the workspace chosen between the revocation and the close', () => {
+    const { realtime, socket } = setup()
+    realtime.selectWorkspace(WS)
+    realtime.connect()
+    socket().receive(sessionReady)
+    socket().receive(workspaceRevoked(WS))
+    realtime.selectWorkspace(OTHER_WS)
+    socket().serverClose(4003)
+    vi.advanceTimersByTime(0)
+    socket().receive(sessionReady)
+    expect(socket().sent).toEqual([{ type: 'workspace.select', payload: { workspaceId: OTHER_WS } }])
+  })
+
+  it('reports a later revocation that has no frame', () => {
+    const { realtime, socket, actions } = setup()
+    realtime.selectWorkspace(WS)
+    realtime.connect()
+    socket().receive(sessionReady)
+    socket().receive(workspaceRevoked(WS))
+    socket().serverClose(4003)
+    vi.advanceTimersByTime(0)
+    realtime.selectWorkspace(OTHER_WS)
+    socket().receive(sessionReady)
+    socket().serverClose(4003)
+    expect(actions).toEqual(['reconnect-now', 'select-workspace'])
   })
 
   it('cancels a pending reconnect on disconnect', () => {
