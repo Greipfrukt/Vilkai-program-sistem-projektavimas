@@ -37,11 +37,11 @@ final class WorkspaceStore {
             let page = try await api.workspaces(page: .init(limit: 100))
             workspaces = page.items.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
             error = nil
+            if selected == nil {
+                remember(workspaces.first?.id)
+            }
         } catch {
             self.error = error.userMessage
-        }
-        if selected == nil {
-            remember(workspaces.first?.id)
         }
         loaded = true
         await loadChannels()
@@ -67,8 +67,12 @@ final class WorkspaceStore {
         }
         do {
             let filter = ChannelFilter(archived: false, joined: true, sort: "name")
-            channels = try await api.channels(in: id, filter: filter, page: .init(limit: 100)).items
+            let items = try await api.channels(in: id, filter: filter, page: .init(limit: 100)).items
+            // kol laukėm, galėjo persijungti į kitą workspace
+            guard id == selectedId else { return }
+            channels = items
         } catch {
+            guard id == selectedId else { return }
             self.error = error.userMessage
         }
     }
@@ -78,13 +82,13 @@ final class WorkspaceStore {
             conversations = []
             return
         }
-        if let page = try? await api.conversations(in: id, page: .init(limit: 100)) {
+        if let page = try? await api.conversations(in: id, page: .init(limit: 100)), id == selectedId {
             conversations = page.items
         }
     }
 
     func loadPresence() async {
-        guard let id = selectedId, let list = try? await api.presence(in: id) else { return }
+        guard let id = selectedId, let list = try? await api.presence(in: id), id == selectedId else { return }
         online = Set(list.filter { $0.status == .online }.map(\.userId))
     }
 
