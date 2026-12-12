@@ -1,17 +1,34 @@
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, NavLink, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { ApiError, api, unwrap } from "../api/client";
-import { ErrorText, Field } from "../components/ui";
+import { ErrorText, Field, PasswordInput } from "../components/ui";
 import { useAuth } from "../hooks/auth";
 
-function AuthCard({ title, children }: { title: string; children: ReactNode }) {
+function AuthCard({ title, tabs = false, children }: { title: string; tabs?: boolean; children: ReactNode }) {
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
       <div className="card w-full max-w-sm">
-        <h1 className="mb-1 text-2xl font-bold text-indigo-700">TeamSpace</h1>
-        <h2 className="mb-4 text-lg font-semibold">{title}</h2>
+        <h1 className="mb-1 text-center text-2xl font-bold text-indigo-700">TeamSpace</h1>
+        <p className="mb-4 text-center text-sm text-slate-500">Chat, tasks and calendar for your team</p>
+        {tabs ? <AuthTabs /> : <h2 className="mb-4 text-lg font-semibold">{title}</h2>}
         {children}
       </div>
+    </div>
+  );
+}
+
+/** Log in / Register tabs from wireframe 4.1. */
+function AuthTabs() {
+  const tab = ({ isActive }: { isActive: boolean }) =>
+    `flex-1 border-b-2 pb-2 text-center text-sm ${isActive ? "border-slate-800 font-semibold text-slate-900" : "border-slate-200 text-slate-500 hover:text-slate-700"}`;
+  return (
+    <div role="tablist" className="mb-4 flex">
+      <NavLink to="/login" role="tab" className={tab} replace>
+        Log in
+      </NavLink>
+      <NavLink to="/register" role="tab" className={tab} replace>
+        Register
+      </NavLink>
     </div>
   );
 }
@@ -65,13 +82,13 @@ export function LoginPage() {
 
   const notVerified = error instanceof ApiError && error.code === "EMAIL_NOT_VERIFIED";
   return (
-    <AuthCard title="Log in">
+    <AuthCard title="Log in" tabs>
       <form onSubmit={submit}>
         <Field label="Email">
           <input className="input" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoFocus />
         </Field>
         <Field label="Password">
-          <input className="input" type="password" value={password} onChange={(e) => setPassword(e.target.value)} required />
+          <PasswordInput value={password} onChange={(e) => setPassword(e.target.value)} required />
         </Field>
         <button className="btn-primary w-full" disabled={busy}>
           Log in
@@ -125,7 +142,7 @@ export function RegisterPage() {
   };
 
   return (
-    <AuthCard title="Create an account">
+    <AuthCard title="Create an account" tabs>
       <form onSubmit={submit}>
         <Field label="Email">
           <input className="input" type="email" value={form.email} onChange={update("email")} required maxLength={254} />
@@ -139,7 +156,7 @@ export function RegisterPage() {
           <input className="input" value={form.displayName} onChange={update("displayName")} maxLength={32} />
         </Field>
         <Field label="Password (8-128 characters)">
-          <input className="input" type="password" value={form.password} onChange={update("password")} required minLength={8} maxLength={128} />
+          <PasswordInput value={form.password} onChange={update("password")} required minLength={8} maxLength={128} />
         </Field>
         <button className="btn-primary w-full" disabled={busy}>
           Register
@@ -174,6 +191,7 @@ export function VerifyEmailPage() {
   const navigate = useNavigate();
   const [error, setError] = useState<unknown>(null);
   const [email, setEmail] = useState("");
+  const [confirmed, setConfirmed] = useState(false);
   const started = useRef(false);
 
   useEffect(() => {
@@ -182,12 +200,23 @@ export function VerifyEmailPage() {
     unwrap(api.POST("/auth/verify-email", { body: { token: params.get("token") ?? "" } }))
       .then((result) => {
         signIn(result);
-        navigate("/", { replace: true });
+        setConfirmed(true);
       })
       .catch(setError);
   }, [params, signIn, navigate]);
 
   const expired = error instanceof ApiError && error.code === "VERIFICATION_TOKEN_EXPIRED";
+  if (confirmed) {
+    return (
+      <AuthCard title="Email confirmed">
+        <div className="mb-4 text-center text-5xl text-emerald-600">✓</div>
+        <p className="mb-4 text-center text-sm text-slate-600">Your account is active and you are logged in.</p>
+        <button className="btn-primary w-full" onClick={() => navigate("/", { replace: true })} autoFocus>
+          Continue
+        </button>
+      </AuthCard>
+    );
+  }
   return (
     <AuthCard title="Confirming your email">
       {!error && <p className="text-sm text-slate-600">One moment…</p>}

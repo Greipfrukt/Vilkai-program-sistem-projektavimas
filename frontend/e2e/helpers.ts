@@ -66,7 +66,7 @@ export async function login(page: Page, user: TestUser) {
   await page.getByLabel("Email").fill(user.email);
   await page.getByLabel("Password").fill(user.password);
   await page.getByRole("button", { name: "Log in" }).click();
-  await expect(page.getByText(`@${user.tag}`).first()).toBeVisible();
+  await expect(page.getByRole("button", { name: "Log out" })).toBeVisible();
 }
 
 /** Each user needs their own browser context: the refresh cookie is shared by all tabs of one context. */
