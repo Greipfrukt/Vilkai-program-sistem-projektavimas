@@ -33,6 +33,20 @@ export class ApiError extends Error {
   }
 }
 
+/**
+ * Where the API lives. Defaults to "/api/v1" on the same origin (nginx in Docker, the Vite proxy in development).
+ * Set VITE_API_BASE_URL at build time, e.g. "https://api.example.com/api/v1", to use another origin; that origin
+ * must then allow this one in the backend's CORS_ORIGINS.
+ */
+export const API_BASE = (import.meta.env.VITE_API_BASE_URL || "/api/v1").replace(/\/+$/, "");
+
+/** WebSocket URL of the same API (spec 7.1: {API_BASE}/ws). */
+export function websocketUrl(): string {
+  const base = new URL(API_BASE, window.location.href);
+  base.protocol = base.protocol === "https:" ? "wss:" : "ws:";
+  return `${base.href.replace(/\/+$/, "")}/ws`;
+}
+
 type Listener = (token: string | null) => void;
 let accessToken: string | null = null;
 const listeners = new Set<Listener>();
@@ -66,11 +80,11 @@ export function tokenExpiresWithin(token: string, seconds: number): boolean {
 let refreshing: Promise<string | null> | null = null;
 
 function postRefresh(): Promise<Response> {
-  return fetch("/api/v1/auth/refresh", {
+  return fetch(`${API_BASE}/auth/refresh`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: "{}",
-    credentials: "same-origin",
+    credentials: "include",
   });
 }
 
@@ -129,7 +143,7 @@ const authMiddleware: Middleware = {
   },
 };
 
-export const api = createClient<paths>({ baseUrl: "/api/v1", credentials: "same-origin" });
+export const api = createClient<paths>({ baseUrl: API_BASE, credentials: "include" });
 api.use(authMiddleware);
 
 type Result<T> = { data?: T; error?: unknown; response: Response };

@@ -1,4 +1,4 @@
-import { refreshAccessToken, session, tokenExpiresWithin } from "../api/client";
+import { refreshAccessToken, session, tokenExpiresWithin, websocketUrl } from "../api/client";
 
 export type ServerEvent = { event: string; occurredAt: string; data: Record<string, any> };
 type Handler = (event: ServerEvent) => void;
@@ -39,8 +39,7 @@ export class RealtimeConnection {
   private open() {
     const token = session.token;
     if (!token || this.stopped) return;
-    const scheme = window.location.protocol === "https:" ? "wss" : "ws";
-    const socket = new WebSocket(`${scheme}://${window.location.host}/api/v1/ws?access_token=${encodeURIComponent(token)}`);
+    const socket = new WebSocket(`${websocketUrl()}?access_token=${encodeURIComponent(token)}`);
     this.socket = socket;
     socket.onmessage = (message) => {
       const event = JSON.parse(message.data) as ServerEvent;
