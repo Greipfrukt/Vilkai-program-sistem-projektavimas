@@ -4,6 +4,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import type { Message, Task } from "../api/client";
 import { useAuth } from "../hooks/auth";
 import { keys, type MessagePages } from "../hooks/queries";
+import { previewOf } from "../lib/format";
 import { realtime, type ServerEvent } from "./connection";
 import { typingStore } from "./typing";
 
@@ -21,6 +22,22 @@ function appendMessage(pages: MessagePages, message: Message): MessagePages {
 
 function patchMessage(pages: MessagePages, id: number, patch: (m: Message) => Message): MessagePages {
   return { ...pages, pages: pages.pages.map((page) => ({ ...page, items: page.items.map((m) => (m.id === id ? patch(m) : m)) })) };
+}
+
+/** Replaces a changed message and refreshes the quote in every reply to it (spec 2.9: the quote shows the current text). */
+export function applyMessageChange(pages: MessagePages, message: Message): MessagePages {
+  const quote = { preview: message.isDeleted ? null : previewOf(message.content), isDeleted: !!message.isDeleted };
+  return {
+    ...pages,
+    pages: pages.pages.map((page) => ({
+      ...page,
+      items: page.items.map((m) => {
+        if (m.id === message.id) return message;
+        if (m.parentId === message.id && m.parent) return { ...m, parent: { ...m.parent, ...quote } };
+        return m;
+      }),
+    })),
+  };
 }
 
 export function useRealtime() {
@@ -57,7 +74,7 @@ export function useRealtime() {
           break;
         case "message.updated":
         case "message.deleted":
-          updateMessages(client, data.channelId, (pages) => patchMessage(pages, data.message.id, () => data.message));
+          updateMessages(client, data.channelId, (pages) => applyMessageChange(pages, data.message));
           break;
         case "reaction.added":
         case "reaction.removed":

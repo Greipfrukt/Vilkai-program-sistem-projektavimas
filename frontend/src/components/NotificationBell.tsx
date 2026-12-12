@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { api, unwrap, type NotificationItem } from "../api/client";
 import { useMe } from "../hooks/auth";
@@ -42,15 +43,57 @@ export default function NotificationBell({ teamId }: { teamId: number }) {
     else navigate(`/teams/${teamId}/channels/${item.channelId}?around=${item.messageId}`);
   };
 
+  // The panel is wider than the sidebar that holds the bell and the sidebar scrolls, so it is rendered in a
+  // portal with fixed positioning next to the bell instead of inside the sidebar, where it would be clipped.
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
+  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const rect = button.current?.getBoundingClientRect();
+      if (!rect) return;
+      const width = Math.min(320, window.innerWidth - 16);
+      setPosition({ top: rect.bottom + 8, left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
+  useEffect(() => {
+    if (!open) return;
+    const close = (event: MouseEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : !panel.current?.contains(event.target as Node) && !button.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    };
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
+    return () => {
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
+    };
+  }, [open]);
+
   const unread = data?.unreadCount ?? 0;
   return (
     <div className="relative">
-      <button className="relative rounded p-1 hover:bg-slate-700" onClick={() => setOpen(!open)} aria-label="Notifications">
+      <button ref={button} className="relative rounded p-1 hover:bg-slate-700" onClick={() => setOpen(!open)} aria-label="Notifications" aria-expanded={open}>
         🔔
         {unread > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-red-500 px-1 text-xs text-white">{badge(unread, 9)}</span>}
       </button>
-      {open && (
-        <div className="absolute left-0 z-30 mt-2 w-80 rounded-lg border border-slate-200 bg-white text-slate-800 shadow-xl">
+      {open && position && createPortal(
+        <div
+          ref={panel}
+          role="dialog"
+          aria-label="Notifications"
+          className="fixed z-50 w-80 max-w-[calc(100vw-1rem)] rounded-lg border border-slate-200 bg-white text-slate-800 shadow-xl"
+          style={{ top: position.top, left: position.left }}
+        >
           <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2">
             <span className="font-semibold">Notifications</span>
             <button className="text-xs text-indigo-600 hover:underline" onClick={() => readAll.mutate()}>
@@ -69,7 +112,8 @@ export default function NotificationBell({ teamId }: { teamId: number }) {
               </li>
             ))}
           </ul>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

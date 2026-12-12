@@ -50,3 +50,22 @@ export const AVAILABILITY_LABELS = { AVAILABLE: "Available", BUSY: "Busy", DO_NO
 export function badge(count: number, cap: number): string {
   return count > cap ? `${cap}+` : String(count);
 }
+
+const PREVIEW_LENGTH = 100;
+const graphemes = typeof Intl !== "undefined" && "Segmenter" in Intl ? new Intl.Segmenter(undefined, { granularity: "grapheme" }) : null;
+
+/** Same rule as the server's reply preview: line breaks become spaces, cut at 100 code points on a grapheme boundary. */
+export function previewOf(content: string | null | undefined): string | null {
+  if (content == null) return null;
+  const flat = content.replace(/[\r\n]+/g, " ");
+  const clusters = graphemes ? Array.from(graphemes.segment(flat), (s) => s.segment) : Array.from(flat);
+  let result = "";
+  let length = 0;
+  for (const cluster of clusters) {
+    const size = Array.from(cluster).length;
+    if (length + size > PREVIEW_LENGTH) break;
+    result += cluster;
+    length += size;
+  }
+  return result;
+}
