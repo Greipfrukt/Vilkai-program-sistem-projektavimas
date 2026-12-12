@@ -152,6 +152,27 @@ npm run build
 
 After changing `openapi.yaml`, regenerate the client types with `npm run generate:api`.
 
+### End-to-end tests
+
+Browser tests in `frontend/e2e` run against the real stack: PostgreSQL, the backend on port 8000 and the frontend on port 5173. Servers that are already running are reused; otherwise Playwright starts them with `backend/.venv` (set `E2E_PYTHON` to use another Python).
+
+```bash
+cd frontend
+npx playwright install chromium   # first time only
+npm run test:e2e
+```
+
+Tests for known bugs or unfinished work are marked `test.fail()` (and `xfail(strict=True)` in pytest). They pass while the problem exists and fail once it is fixed, so remove the marker in the same change as the fix.
+
+## Demo data
+
+```bash
+cd backend
+python manage.py seed_demo
+```
+
+Creates four verified accounts (`pijus`, `rokas`, `augis`, `arturas` at `@demo.teamspace.test`, password `demo-password`) and the team "Vilkai (demo)" with public and private channels, messages, a pin, reactions and tasks in every status. Running it again changes nothing. Use it only on development databases.
+
 ## Backend layout
 
 - `teamspace/domain` entities, enums, errors, rules and repository/service ports (Protocols)
