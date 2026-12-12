@@ -65,26 +65,46 @@ export function tokenExpiresWithin(token: string, seconds: number): boolean {
 
 let refreshing: Promise<string | null> | null = null;
 
-export function refreshAccessToken(): Promise<string | null> {
-  refreshing ??= fetch("/api/v1/auth/refresh", {
+function postRefresh(): Promise<Response> {
+  return fetch("/api/v1/auth/refresh", {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: "{}",
     credentials: "same-origin",
-  })
-    .then(async (response) => {
-      if (response.ok) {
-        const token = ((await response.json()) as AuthTokens).accessToken ?? null;
-        session.set(token);
-        return token;
-      }
-      if ([400, 401, 403].includes(response.status)) session.set(null);
-      return null;
-    })
-    .catch(() => null)
-    .finally(() => {
+  });
+}
+
+async function refreshOnce(): Promise<string | null> {
+  let response = await postRefresh();
+  // Another tab may have rotated the cookie a moment ago; the server rejects the old token without
+  // revoking the session, and the browser already holds the new cookie, so one retry is enough.
+  if (response.status === 401) response = await postRefresh();
+  if (response.ok) {
+    const token = ((await response.json()) as AuthTokens).accessToken ?? null;
+    session.set(token);
+    return token;
+  }
+  if ([400, 401, 403].includes(response.status)) session.set(null);
+  return null;
+}
+
+/**
+ * One refresh at a time per tab, and across tabs where the Web Locks API exists: all tabs share the
+ * refresh cookie, and two tabs rotating it at the same moment would otherwise race.
+ */
+export function refreshAccessToken(): Promise<string | null> {
+  if (!refreshing) {
+    const run = (): Promise<string | null> => refreshOnce().catch(() => null);
+    const locked = navigator.locks
+      ? new Promise<string | null>((resolve) => {
+          // The lock is held until run() settles, so other tabs wait and then reuse the rotated cookie.
+          void navigator.locks.request("teamspace-refresh", () => run().then(resolve)).catch(() => resolve(null));
+        })
+      : run();
+    refreshing = locked.finally(() => {
       refreshing = null;
     });
+  }
   return refreshing;
 }
 

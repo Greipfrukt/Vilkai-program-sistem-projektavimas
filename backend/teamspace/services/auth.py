@@ -29,6 +29,12 @@ VERIFICATION_TTL = timedelta(hours=24)
 REFRESH_TTL = timedelta(days=30)
 UNVERIFIED_TTL = timedelta(days=7)
 FAILED_LOGIN_LIMIT = (10, 600)
+# Per client address, across all emails. Higher than the per-email limit so that many students behind one
+# university or dormitory address are not locked out, but low enough to stop password spraying.
+FAILED_LOGIN_LIMIT_PER_CLIENT = (50, 600)
+# A refresh token reused this soon after it was rotated is almost always a second tab refreshing at the same
+# moment, not a stolen token: that request is rejected without revoking the user's other sessions.
+REFRESH_REUSE_GRACE = timedelta(seconds=30)
 RESEND_LIMIT = (3, 3600)
 
 
@@ -105,13 +111,17 @@ class AuthService:
             self._tokens.invalidate_verifications(user.id, self._clock.now())
             self._send_verification(user)
 
-    def login(self, email: str, password: str) -> Session:
-        key = f"login:{email.strip().lower()}"
-        if (retry := self._limiter.retry_after(key, *FAILED_LOGIN_LIMIT)) is not None:
-            raise errors.TooManyRequests(retry_after=retry)
+    def login(self, email: str, password: str, client: str | None = None) -> Session:
+        limits = [(f"login:{email.strip().lower()}", FAILED_LOGIN_LIMIT)]
+        if client:
+            limits.append((f"login-client:{client}", FAILED_LOGIN_LIMIT_PER_CLIENT))
+        for key, (limit, window) in limits:
+            if (retry := self._limiter.retry_after(key, limit, window)) is not None:
+                raise errors.TooManyRequests(retry_after=retry)
         user = self._users.get_by_email(email.strip())
         if user is None or not self._hasher.verify(password, user.password_hash):
-            self._limiter.hit(key, FAILED_LOGIN_LIMIT[1])
+            for key, (_, window) in limits:
+                self._limiter.hit(key, window)
             raise errors.InvalidCredentials()
         if user.email_verified_at is None:
             raise errors.EmailNotVerified()
@@ -130,7 +140,8 @@ class AuthService:
             if stored.used_or_revoked_at is None and stored.expires_at > now and user is not None:
                 self._tokens.revoke_refresh(stored.id, now)
                 return self._open_session(user)
-            if stored.used_or_revoked_at is not None:
+            revoked_at = stored.used_or_revoked_at
+            if revoked_at is not None and now - revoked_at > REFRESH_REUSE_GRACE:
                 self._tokens.revoke_all_refresh(stored.user_id, now)
         raise errors.InvalidRefreshToken()
 
