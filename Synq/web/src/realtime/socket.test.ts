@@ -367,6 +367,16 @@ describe('RealtimeSocket reconnect', () => {
     expect(socket().sent).toEqual([{ type: 'workspace.select', payload: { workspaceId: OTHER_WS } }])
   })
 
+  it('still reports the close when the revoked frame was for another workspace', () => {
+    const { realtime, socket, actions } = setup()
+    realtime.selectWorkspace(WS)
+    realtime.connect()
+    socket().receive(sessionReady)
+    socket().receive(workspaceRevoked(OTHER_WS))
+    socket().serverClose(4003)
+    expect(actions).toEqual(['select-workspace'])
+  })
+
   it('reports a later revocation that has no frame', () => {
     const { realtime, socket, actions } = setup()
     realtime.selectWorkspace(WS)

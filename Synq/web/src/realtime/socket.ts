@@ -103,11 +103,13 @@ export class RealtimeSocket {
       }
     } else if (frame.type === 'workspace.selected' && frame.payload.workspaceId === this.workspaceId) {
       this.setStatus('ready')
-    } else if (frame.type === 'access.revoked' && frame.payload.scope === 'WORKSPACE') {
+    } else if (
+      frame.type === 'access.revoked' &&
+      frame.payload.scope === 'WORKSPACE' &&
+      frame.payload.id === this.workspaceId
+    ) {
       this.revocationAnnounced = true
-      if (frame.payload.id === this.workspaceId) {
-        this.workspaceId = null
-      }
+      this.workspaceId = null
     }
     this.options.onFrame?.(frame)
   }
