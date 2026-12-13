@@ -14,7 +14,15 @@ import { useOnlineUsers } from '../presence/queries'
 import { LeaveWorkspaceDialog } from './LeaveWorkspaceDialog'
 import { MemberActions } from './MemberActions'
 import { memberActions } from './memberPermissions'
-import { keys, ROLE_LABEL, useMembers, type Member, type MemberSort, type WorkspaceRole } from './queries'
+import {
+  keys,
+  refreshMembership,
+  ROLE_LABEL,
+  useMembers,
+  type Member,
+  type MemberSort,
+  type WorkspaceRole,
+} from './queries'
 import { RemoveMemberDialog } from './RemoveMemberDialog'
 import { TransferOwnershipDialog } from './TransferOwnershipDialog'
 import type { WorkspaceOutletContext } from './WorkspaceLayout'
@@ -58,6 +66,16 @@ export function MembersPage() {
       void queryClient.invalidateQueries({ queryKey: keys.workspace(workspace.id) })
     }
   }, [unfilteredTotal, workspace.memberCount, workspace.id, queryClient])
+
+  useEffect(() => {
+    void queryClient.invalidateQueries({ queryKey: keys.workspace(workspace.id) })
+  }, [workspace.id, queryClient])
+
+  const myRow = data?.items.find((m) => m.userId === me.id)
+  const myRole = myRow?.role ?? workspace.myRole
+  useEffect(() => {
+    if (myRole !== workspace.myRole) void refreshMembership(queryClient, workspace.id)
+  }, [myRole, workspace.myRole, workspace.id, queryClient])
 
   // Pakeitus filtrą grįžtame į pirmą puslapį.
   function changeFilter(apply: () => void) {
@@ -150,7 +168,7 @@ export function MembersPage() {
                 <MemberActions
                   workspaceId={workspace.id}
                   member={m}
-                  actions={memberActions({ userId: me.id, role: workspace.myRole }, m)}
+                  actions={memberActions({ userId: me.id, role: myRole }, m)}
                   onMakeOwner={() => setNewOwner(m)}
                   onRemove={() => setRemoving(m)}
                 />
