@@ -23,16 +23,26 @@ public sealed class UnreadTests(InfrastructureFixture infra) : IAsyncLifetime
 
     public async Task DisposeAsync() => await _host.DisposeAsync();
 
+    /// <summary>Skaičiuoja SQL užklausas ir išsaugo jų tekstą.</summary>
     private sealed class CommandCounter : DbCommandInterceptor
     {
-        public int Count;
+        public int Count => Commands.Count;
+        public List<string> Commands { get; } = [];
 
         public override ValueTask<InterceptionResult<DbDataReader>> ReaderExecutingAsync(
             DbCommand command, CommandEventData eventData, InterceptionResult<DbDataReader> result, CancellationToken ct = default)
         {
-            Interlocked.Increment(ref Count);
+            lock (Commands)
+                Commands.Add(command.CommandText);
             return base.ReaderExecutingAsync(command, eventData, result, ct);
         }
+    }
+
+    private MessagingDbContext CountingContext(CommandCounter counter)
+    {
+        var options = new DbContextOptionsBuilder<MessagingDbContext>();
+        DatabaseSetup.Configure(options, infra.Postgres.GetConnectionString(), MessagingDbContext.Schema).AddInterceptors(counter);
+        return new MessagingDbContext(options.Options);
     }
 
     [Fact]
@@ -94,6 +104,28 @@ public sealed class UnreadTests(InfrastructureFixture infra) : IAsyncLifetime
         }
         Assert.Contains(actual.Values, c => c.UnreadCount > 0 && c.MentionCount > 0);
         Assert.Equal(new UnreadCounts(0, 0), actual[conversations[^1]]);
+    }
+
+    /// <summary>
+    /// Reikšmės turi būti SQL parametrai, ne literalai: kitaip kiekvienas kvietimas – naujas SQL tekstas
+    /// (EF kompiliuoja iš naujo, Postgres nepanaudoja plano). SQL tekstas turi priklausyti tik nuo pokalbių skaičiaus.
+    /// </summary>
+    [Fact]
+    public async Task Values_are_sent_as_parameters_so_sql_text_depends_only_on_conversation_count()
+    {
+        var me = Guid.NewGuid();
+        var first = new Dictionary<Guid, long> { [Guid.NewGuid()] = 5, [Guid.NewGuid()] = 17 };
+        var second = new Dictionary<Guid, long> { [Guid.NewGuid()] = 9, [Guid.NewGuid()] = 2 };
+        var counter = new CommandCounter();
+        await using var db = CountingContext(counter);
+
+        await Unread.CountAsync(db, me, first, CancellationToken.None);
+        await Unread.CountAsync(db, Guid.NewGuid(), second, CancellationToken.None);
+
+        Assert.Equal(2, counter.Count);
+        Assert.Equal(counter.Commands[0], counter.Commands[1]);
+        foreach (var id in first.Keys.Concat(second.Keys).Append(me))
+            Assert.DoesNotContain(id.ToString(), counter.Commands[0], StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]

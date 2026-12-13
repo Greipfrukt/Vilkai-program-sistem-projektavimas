@@ -47,7 +47,9 @@ public static class Unread
 
     /// <summary>
     /// <c>m =&gt; (m.ConversationId == c1 &amp;&amp; m.Seq &gt; l1) || (m.ConversationId == c2 &amp;&amp; m.Seq &gt; l2) || …</c>.
-    /// Reikšmės – Guid ir long (ne vartotojo tekstas), todėl EF jas saugiai įterpia į SQL.
+    /// Reikšmės perduodamos SQL <b>parametrais</b> (<see cref="Param{T}"/>), ne literalais: tada SQL tekstas priklauso tik nuo
+    /// pokalbių skaičiaus (≤ 100 variantų), EF kešuoja sukompiliuotą užklausą, o Postgres – jos planą.
+    /// Su <c>Expression.Constant(reikšmė)</c> kiekvienas kvietimas būtų naujas SQL tekstas.
     /// </summary>
     private static Expression<Func<Message, bool>> AfterLastRead(IReadOnlyDictionary<Guid, long> lastReadSeqByConversation)
     {
@@ -56,10 +58,16 @@ public static class Unread
         foreach (var (conversationId, lastRead) in lastReadSeqByConversation)
         {
             var term = Expression.AndAlso(
-                Expression.Equal(Expression.Property(message, nameof(Message.ConversationId)), Expression.Constant(conversationId)),
-                Expression.GreaterThan(Expression.Property(message, nameof(Message.Seq)), Expression.Constant(lastRead)));
+                Expression.Equal(Expression.Property(message, nameof(Message.ConversationId)), Param(conversationId)),
+                Expression.GreaterThan(Expression.Property(message, nameof(Message.Seq)), Param(lastRead)));
             body = body is null ? term : Expression.OrElse(body, term);
         }
         return Expression.Lambda<Func<Message, bool>>(body!, message);
     }
+
+    /// <summary>Reikšmė, įvilkta į objektą – EF ją mato kaip uždarymo (closure) lauką ir paverčia SQL parametru.</summary>
+    private static MemberExpression Param<T>(T value) =>
+        Expression.Property(Expression.Constant(new Box<T>(value)), nameof(Box<T>.Value));
+
+    private sealed record Box<T>(T Value);
 }
