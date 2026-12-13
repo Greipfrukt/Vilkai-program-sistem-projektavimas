@@ -1,7 +1,9 @@
+import { useQueryClient } from '@tanstack/react-query'
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { useToast } from '../components/toastContext'
 import { useAuth } from '../features/auth/authContext'
+import { keys } from '../features/workspaces/queries'
 import type { CloseAction } from './closeCodes'
 import { RealtimeContext, type FrameListener, type RealtimeApi } from './realtimeContext'
 import { RealtimeSocket, type SocketStatus } from './socket'
@@ -30,6 +32,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
   const { signOut } = useAuth()
   const toast = useToast()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
 
   useEffect(() => {
     onCloseAction.current = (action) => {
@@ -38,6 +41,7 @@ export function RealtimeProvider({ children }: { children: ReactNode }) {
         void signOut().catch(() => {})
       } else if (action.kind === 'select-workspace') {
         toast.show({ kind: 'info', message: 'You no longer have access to this workspace.' })
+        void queryClient.resetQueries({ queryKey: keys.myWorkspaces })
         navigate('/', { replace: true })
       }
     }

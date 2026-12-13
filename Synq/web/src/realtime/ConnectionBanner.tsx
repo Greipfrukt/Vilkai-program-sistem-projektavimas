@@ -1,13 +1,15 @@
+import { connectionNotice } from '../components/connection'
+import { useOnlineStatus } from '../components/useOnlineStatus'
 import { useRealtime } from './realtimeContext'
 
 export function ConnectionBanner() {
   const { connectionLost } = useRealtime()
-  if (!connectionLost) {
-    return null
-  }
+  const online = useOnlineStatus()
+  const notice = connectionNotice({ online, connectionLost })
+
   return (
-    <div className="connection-banner" role="status">
-      Connection lost. Reconnecting…
+    <div role="status" aria-live="polite" className="connection-banner-region">
+      {notice && <div className={`connection-banner connection-banner--${notice.kind}`}>{notice.text}</div>}
     </div>
   )
 }

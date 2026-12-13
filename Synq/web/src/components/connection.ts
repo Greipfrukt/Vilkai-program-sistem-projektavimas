@@ -1,8 +1,6 @@
-import type { SocketStatus } from '../realtime/socket'
-
 export type ConnectionState = {
   online: boolean
-  socket?: SocketStatus
+  connectionLost: boolean
 }
 
 export type ConnectionNotice = {
@@ -10,11 +8,11 @@ export type ConnectionNotice = {
   text: string
 }
 
-export function connectionNotice({ online, socket }: ConnectionState): ConnectionNotice | null {
+export function connectionNotice({ online, connectionLost }: ConnectionState): ConnectionNotice | null {
   if (!online) {
     return { kind: 'offline', text: 'You are offline. New messages and changes will not be saved until you reconnect.' }
   }
-  if (socket === 'reconnecting') {
+  if (connectionLost) {
     return { kind: 'reconnecting', text: 'Connection lost. Reconnecting…' }
   }
   return null
