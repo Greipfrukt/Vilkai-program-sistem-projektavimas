@@ -57,15 +57,6 @@ struct ConversationView: View {
                 }
             }
         }
-        .safeAreaInset(edge: .top) {
-            if realtime.status != .online {
-                Text("Connecting…")
-                    .font(.caption)
-                    .frame(maxWidth: .infinity)
-                    .padding(4)
-                    .background(.yellow.opacity(0.3))
-            }
-        }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)
         .task { await model.loadLatest() }
@@ -77,11 +68,15 @@ struct ConversationView: View {
             await store.loadConversations()
         }
         .onAppear {
+            store.openConversationId = model.conversationId
             subscription = realtime.subscribe { [model] event in
                 model.handle(event)
             }
         }
         .onDisappear {
+            if store.openConversationId == model.conversationId {
+                store.openConversationId = nil
+            }
             if let subscription {
                 realtime.unsubscribe(subscription)
             }

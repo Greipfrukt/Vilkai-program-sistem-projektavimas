@@ -31,6 +31,7 @@ final class ConversationModel {
     private var lastRead: Int64 = 0
     private var loadingOlder = false
     private var catchingUp = false
+    private var catchUpAgain = false
 
     init(conversationId: UUID, api: APIClient) {
         self.conversationId = conversationId
@@ -141,24 +142,34 @@ final class ConversationModel {
     }
 
     func catchUp() async {
-        guard loaded, !catchingUp else { return }
+        guard loaded else { return }
+        guard !catchingUp else {
+            // jau vejamės, bet atėjo naujas tarpas, tad reikės dar vieno praėjimo
+            catchUpAgain = true
+            return
+        }
         catchingUp = true
         defer { catchingUp = false }
-        do {
-            var hasMore = true
-            while hasMore {
-                let slice = try await api.history(of: conversationId, .after(seq: lastSeq), limit: 100, thread: .all)
-                for message in slice.items {
-                    lastSeq = max(lastSeq, message.seq)
-                    pending.removeAll { $0.id == message.clientRequestId }
-                    if message.parentMessageId == nil && !messages.contains(where: { $0.id == message.id }) {
-                        messages.append(message)
+        repeat {
+            catchUpAgain = false
+            do {
+                var hasMore = true
+                while hasMore {
+                    let slice = try await api.history(of: conversationId, .after(seq: lastSeq), limit: 100, thread: .all)
+                    for message in slice.items {
+                        lastSeq = max(lastSeq, message.seq)
+                        pending.removeAll { $0.id == message.clientRequestId }
+                        if message.parentMessageId == nil && !messages.contains(where: { $0.id == message.id }) {
+                            messages.append(message)
+                        }
                     }
+                    hasMore = slice.hasMore && !slice.items.isEmpty
                 }
-                hasMore = slice.hasMore && !slice.items.isEmpty
+                messages.sort { $0.seq < $1.seq }
+            } catch {
+                self.error = error.userMessage
+                return
             }
-        } catch {
-            self.error = error.userMessage
-        }
+        } while catchUpAgain
     }
 }

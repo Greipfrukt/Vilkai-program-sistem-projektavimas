@@ -15,13 +15,21 @@ final class SessionStore {
         case loading
         case signedOut
         case signedIn(OwnUser)
+        // serveris nepasiekiamas, cookie gal dar galioja
+        case unreachable(String)
     }
 
     private(set) var state: State = .loading
+    private(set) var expired = false
     let api: APIClient
 
     init(api: APIClient) {
         self.api = api
+        Task { [weak self] in
+            for await _ in NotificationCenter.default.notifications(named: .signInRequired) {
+                self?.sessionExpired()
+            }
+        }
     }
 
     var user: OwnUser? {
@@ -30,14 +38,18 @@ final class SessionStore {
     }
 
     func restore() async {
+        state = .loading
         do {
             state = .signedIn(try await api.currentSession().user)
-        } catch {
+        } catch let error as SynqError where error.status == 401 {
             state = .signedOut
+        } catch {
+            state = .unreachable(error.userMessage)
         }
     }
 
     func signIn(email: String, password: String) async throws {
+        expired = false
         state = .signedIn(try await api.signIn(email: email, password: password).user)
     }
 
@@ -55,6 +67,12 @@ final class SessionStore {
         // jei serveris nepasiekiamas, cookie vis tiek išmetam
         let storage = HTTPCookieStorage.shared
         storage.cookies(for: api.baseURL.appending(path: "api"))?.forEach(storage.deleteCookie)
+        state = .signedOut
+    }
+
+    private func sessionExpired() {
+        guard case .signedIn = state else { return }
+        expired = true
         state = .signedOut
     }
 }

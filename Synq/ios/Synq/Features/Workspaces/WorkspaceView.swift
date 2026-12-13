@@ -20,6 +20,12 @@ struct WorkspaceView: View {
     @State private var showNewWorkspace = false
     @State private var showNewChannel = false
     @State private var showNewConversation = false
+    @State private var showInvitations = false
+    @State private var showInvite = false
+    @State private var confirmLeave = false
+    @State private var leaveError: String?
+    @State private var showOffline = false
+    @State private var revoked = false
 
     init(api: APIClient) {
         _store = State(initialValue: WorkspaceStore(api: api))
@@ -43,17 +49,46 @@ struct WorkspaceView: View {
                     )
                 }
         }
+        .safeAreaInset(edge: .top, spacing: 0) {
+            if showOffline {
+                Text("Disconnected. Reconnecting…")
+                    .font(.footnote)
+                    .frame(maxWidth: .infinity)
+                    .padding(6)
+                    .background(.yellow.opacity(0.4))
+            }
+        }
+        .task(id: realtime.status) {
+            // trumpo persijungimo nerodom
+            guard realtime.status != .online else {
+                showOffline = false
+                return
+            }
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled && store.selectedId != nil {
+                showOffline = true
+            }
+        }
+        .alert("Access removed", isPresented: $revoked) {
+            Button("OK") {}
+        } message: {
+            Text("You no longer have access to this workspace or conversation.")
+        }
         .task { await store.load() }
         .onAppear {
             guard subscription == nil else { return }
-            subscription = realtime.subscribe { [store] event in
+            subscription = realtime.subscribe { event in
                 store.handle(event)
+                if case .accessRevoked(let scope, let id) = event, store.revokeAffectsScreen(scope: scope, id: id) {
+                    path = NavigationPath()
+                    revoked = true
+                }
             }
         }
         .task(id: store.selectedId) {
             guard let id = store.selectedId else { return }
-            realtime.onSignInRequired = { [session] in
-                Task { await session.signOut() }
+            realtime.onSignInRequired = {
+                NotificationCenter.default.post(name: .signInRequired, object: nil)
             }
             realtime.start(workspaceId: id)
         }
@@ -75,10 +110,30 @@ struct WorkspaceView: View {
         .sheet(isPresented: $showNewChannel) {
             CreateChannelView()
         }
+        .sheet(isPresented: $showInvitations) {
+            MyInvitationsView()
+        }
+        .sheet(isPresented: $showInvite) {
+            if let workspace = store.selected {
+                InviteView(workspace: workspace)
+            }
+        }
         .sheet(isPresented: $showNewConversation) {
             NewConversationView { conversation in
                 path.append(conversation)
             }
+        }
+        .confirmationDialog("Leave \(store.selected?.name ?? "")?", isPresented: $confirmLeave, titleVisibility: .visible) {
+            Button("Leave workspace", role: .destructive) {
+                Task { await leaveWorkspace() }
+            }
+        } message: {
+            Text("You will lose access to its channels and messages.")
+        }
+        .alert("Couldn't leave", isPresented: .constant(leaveError != nil)) {
+            Button("OK") { leaveError = nil }
+        } message: {
+            Text(leaveError ?? "")
         }
         .onChange(of: store.selectedId) {
             path = NavigationPath()
@@ -150,6 +205,13 @@ struct WorkspaceView: View {
                             Label("Members", systemImage: "person.2")
                         }
                     }
+                    if workspace.myRole.isManager {
+                        Button {
+                            showInvite = true
+                        } label: {
+                            Label("Invite people", systemImage: "person.badge.plus")
+                        }
+                    }
                 }
             }
             .id(workspace.id)
@@ -162,7 +224,19 @@ struct WorkspaceView: View {
             } actions: {
                 Button("Create workspace") { showNewWorkspace = true }
                     .buttonStyle(.borderedProminent)
+                Button("Invitations") { showInvitations = true }
             }
+        }
+    }
+
+    private func leaveWorkspace() async {
+        guard let workspace = store.selected, let userId = session.user?.id else { return }
+        store.markLeft(workspace.id)
+        do {
+            try await store.api.removeMember(userId, from: workspace.id)
+            await store.load()
+        } catch {
+            leaveError = error.userMessage
         }
     }
 
@@ -191,6 +265,18 @@ struct WorkspaceView: View {
                     showNewWorkspace = true
                 } label: {
                     Label("New workspace", systemImage: "plus")
+                }
+                Button {
+                    showInvitations = true
+                } label: {
+                    Label("Invitations", systemImage: "envelope")
+                }
+                if let workspace = store.selected, workspace.myRole != .owner {
+                    Button(role: .destructive) {
+                        confirmLeave = true
+                    } label: {
+                        Label("Leave \(workspace.name)", systemImage: "rectangle.portrait.and.arrow.right")
+                    }
                 }
             } label: {
                 Image(systemName: "square.grid.2x2")

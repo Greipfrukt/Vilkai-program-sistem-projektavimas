@@ -24,6 +24,7 @@ final class RealtimeClient {
         case conversationCreated
         case channelUpdated(channelId: UUID, archived: Bool)
         case presence(Presence)
+        case accessRevoked(scope: String, id: UUID)
         // po prisijungimo ar resync.required reikia pasivyti per REST
         case resync
     }
@@ -118,7 +119,9 @@ final class RealtimeClient {
                 }
             } catch {
                 guard socket === self.socket else { return }
-                closed(code: socket.closeCode.rawValue)
+                // pasibaigusi sesija: gateway atmeta upgrade su HTTP 401, close kodo nėra
+                let status = (socket.response as? HTTPURLResponse)?.statusCode
+                closed(code: status == 401 ? 4001 : socket.closeCode.rawValue)
                 return
             }
         }
@@ -138,6 +141,9 @@ final class RealtimeClient {
             workspaceId = nil
             onSignInRequired?()
         case 4003:
+            if let workspaceId {
+                emit(.accessRevoked(scope: "WORKSPACE", id: workspaceId))
+            }
             workspaceId = nil
         case 1001, 1012:
             reconnect(after: 0)
@@ -191,6 +197,10 @@ final class RealtimeClient {
             if let frame = try? decoder.decode(Frame<Presence>.self, from: data) {
                 emit(.presence(frame.payload))
             }
+        case "access.revoked":
+            if let frame = try? decoder.decode(Frame<Revoked>.self, from: data) {
+                emit(.accessRevoked(scope: frame.payload.scope, id: frame.payload.id))
+            }
         case "resync.required":
             emit(.resync)
         default:
@@ -236,6 +246,11 @@ private struct Frame<Payload: Decodable>: Decodable {
 private struct Deleted: Decodable {
     let conversationId: UUID
     let messageId: UUID
+}
+
+private struct Revoked: Decodable {
+    let scope: String
+    let id: UUID
 }
 
 private struct ChannelUpdated: Decodable {

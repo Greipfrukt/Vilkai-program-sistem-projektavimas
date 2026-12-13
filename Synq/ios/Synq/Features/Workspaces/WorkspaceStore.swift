@@ -18,6 +18,9 @@ final class WorkspaceStore {
     private(set) var conversations: [Conversation] = []
     private(set) var archivedChannelIds: Set<UUID> = []
     private(set) var online: Set<UUID> = []
+    var openConversationId: UUID?
+    // iš kur išėjom patys, kad access.revoked nerodytų pranešimo
+    private var leftIds: Set<UUID> = []
     private(set) var loaded = false
     var error: String?
 
@@ -37,11 +40,11 @@ final class WorkspaceStore {
             let page = try await api.workspaces(page: .init(limit: 100))
             workspaces = page.items.sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
             error = nil
+            if selected == nil {
+                remember(workspaces.first?.id)
+            }
         } catch {
             self.error = error.userMessage
-        }
-        if selected == nil {
-            remember(workspaces.first?.id)
         }
         loaded = true
         await loadChannels()
@@ -67,8 +70,12 @@ final class WorkspaceStore {
         }
         do {
             let filter = ChannelFilter(archived: false, joined: true, sort: "name")
-            channels = try await api.channels(in: id, filter: filter, page: .init(limit: 100)).items
+            let items = try await api.channels(in: id, filter: filter, page: .init(limit: 100)).items
+            // kol laukėm, galėjo persijungti į kitą workspace
+            guard id == selectedId else { return }
+            channels = items
         } catch {
+            guard id == selectedId else { return }
             self.error = error.userMessage
         }
     }
@@ -78,14 +85,23 @@ final class WorkspaceStore {
             conversations = []
             return
         }
-        if let page = try? await api.conversations(in: id, page: .init(limit: 100)) {
+        if let page = try? await api.conversations(in: id, page: .init(limit: 100)), id == selectedId {
             conversations = page.items
         }
     }
 
     func loadPresence() async {
-        guard let id = selectedId, let list = try? await api.presence(in: id) else { return }
+        guard let id = selectedId, let list = try? await api.presence(in: id), id == selectedId else { return }
         online = Set(list.filter { $0.status == .online }.map(\.userId))
+    }
+
+    func markLeft(_ id: UUID) {
+        leftIds.insert(id)
+    }
+
+    func revokeAffectsScreen(scope: String, id: UUID) -> Bool {
+        guard !leftIds.contains(id) else { return false }
+        return scope == "WORKSPACE" ? id == selectedId : id == openConversationId
     }
 
     func conversation(_ id: UUID) -> Conversation? {
@@ -98,6 +114,8 @@ final class WorkspaceStore {
             refresh(channels: false)
         case .conversationCreated, .resync:
             refresh(channels: true)
+        case .accessRevoked:
+            Task { await load() }
         case .channelUpdated(let channelId, let archived):
             if archived { archivedChannelIds.insert(channelId) }
             refresh(channels: true)
@@ -128,6 +146,11 @@ final class WorkspaceStore {
             }
             await loadConversations()
         }
+    }
+
+    func joined(_ workspaceId: UUID) async {
+        await load()
+        await select(workspaceId)
     }
 
     func createWorkspace(name: String) async throws {
