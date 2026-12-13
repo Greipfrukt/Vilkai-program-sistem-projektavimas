@@ -14,9 +14,12 @@ struct WorkspaceView: View {
 
     @State private var store: WorkspaceStore
     @State private var realtime: RealtimeClient
+    @State private var path = NavigationPath()
+    @State private var subscription: UUID?
     @State private var showAccount = false
     @State private var showNewWorkspace = false
     @State private var showNewChannel = false
+    @State private var showNewConversation = false
 
     init(api: APIClient) {
         _store = State(initialValue: WorkspaceStore(api: api))
@@ -24,15 +27,29 @@ struct WorkspaceView: View {
     }
 
     var body: some View {
-        NavigationStack {
+        NavigationStack(path: $path) {
             content
                 .navigationTitle(store.selected?.name ?? "Synq")
                 .toolbar { toolbar }
                 .navigationDestination(for: Channel.self) { channel in
-                    ChannelView(channel: channel, api: store.api)
+                    ChannelView(channel: channel)
+                }
+                .navigationDestination(for: Conversation.self) { conversation in
+                    ConversationView(
+                        conversationId: conversation.id,
+                        title: conversation.name,
+                        placeholder: "Message \(conversation.name)",
+                        api: store.api
+                    )
                 }
         }
         .task { await store.load() }
+        .onAppear {
+            guard subscription == nil else { return }
+            subscription = realtime.subscribe { [store] event in
+                store.handle(event)
+            }
+        }
         .task(id: store.selectedId) {
             guard let id = store.selectedId else { return }
             realtime.onSignInRequired = { [session] in
@@ -58,6 +75,14 @@ struct WorkspaceView: View {
         .sheet(isPresented: $showNewChannel) {
             CreateChannelView()
         }
+        .sheet(isPresented: $showNewConversation) {
+            NewConversationView { conversation in
+                path.append(conversation)
+            }
+        }
+        .onChange(of: store.selectedId) {
+            path = NavigationPath()
+        }
         .environment(store)
         .environment(realtime)
     }
@@ -74,7 +99,12 @@ struct WorkspaceView: View {
                 Section("Channels") {
                     ForEach(store.channels) { channel in
                         NavigationLink(value: channel) {
-                            Label(channel.name, systemImage: channel.visibility == .private ? "lock" : "number")
+                            HStack {
+                                Label(channel.name, systemImage: channel.visibility == .private ? "lock" : "number")
+                                    .bold((store.conversation(channel.id)?.unreadCount ?? 0) > 0)
+                                Spacer()
+                                UnreadBadge(conversation: store.conversation(channel.id))
+                            }
                         }
                     }
                     NavigationLink {
@@ -88,6 +118,26 @@ struct WorkspaceView: View {
                         } label: {
                             Label("New channel", systemImage: "plus")
                         }
+                    }
+                }
+                Section("Direct messages") {
+                    ForEach(store.conversations.filter { $0.type != .channel }) { conversation in
+                        NavigationLink(value: conversation) {
+                            HStack {
+                                Label(conversation.name, systemImage: conversation.type == .group ? "person.2" : "person")
+                                    .bold(conversation.unreadCount > 0)
+                                if conversation.type == .direct {
+                                    OnlineDot(online: isOnline(conversation))
+                                }
+                                Spacer()
+                                UnreadBadge(conversation: conversation)
+                            }
+                        }
+                    }
+                    Button {
+                        showNewConversation = true
+                    } label: {
+                        Label("New message", systemImage: "square.and.pencil")
                     }
                 }
                 Section {
@@ -114,6 +164,11 @@ struct WorkspaceView: View {
                     .buttonStyle(.borderedProminent)
             }
         }
+    }
+
+    private func isOnline(_ conversation: Conversation) -> Bool {
+        let other = conversation.participants?.first { $0.userId != session.user?.id }
+        return other.map { store.online.contains($0.userId) } ?? false
     }
 
     @ToolbarContentBuilder

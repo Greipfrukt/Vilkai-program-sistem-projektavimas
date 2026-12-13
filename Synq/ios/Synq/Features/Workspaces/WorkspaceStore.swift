@@ -15,6 +15,9 @@ final class WorkspaceStore {
 
     private(set) var workspaces: [Workspace] = []
     private(set) var channels: [Channel] = []
+    private(set) var conversations: [Conversation] = []
+    private(set) var archivedChannelIds: Set<UUID> = []
+    private(set) var online: Set<UUID> = []
     private(set) var loaded = false
     var error: String?
 
@@ -42,13 +45,19 @@ final class WorkspaceStore {
         }
         loaded = true
         await loadChannels()
+        await loadConversations()
+        await loadPresence()
     }
 
     func select(_ id: UUID) async {
         guard id != selectedId else { return }
         remember(id)
         channels = []
+        conversations = []
+        online = []
         await loadChannels()
+        await loadConversations()
+        await loadPresence()
     }
 
     func loadChannels() async {
@@ -61,6 +70,63 @@ final class WorkspaceStore {
             channels = try await api.channels(in: id, filter: filter, page: .init(limit: 100)).items
         } catch {
             self.error = error.userMessage
+        }
+    }
+
+    func loadConversations() async {
+        guard let id = selectedId else {
+            conversations = []
+            return
+        }
+        if let page = try? await api.conversations(in: id, page: .init(limit: 100)) {
+            conversations = page.items
+        }
+    }
+
+    func loadPresence() async {
+        guard let id = selectedId, let list = try? await api.presence(in: id) else { return }
+        online = Set(list.filter { $0.status == .online }.map(\.userId))
+    }
+
+    func conversation(_ id: UUID) -> Conversation? {
+        conversations.first { $0.id == id }
+    }
+
+    func handle(_ event: RealtimeClient.Event) {
+        switch event {
+        case .message, .readCursor:
+            refresh(channels: false)
+        case .conversationCreated, .resync:
+            refresh(channels: true)
+        case .channelUpdated(let channelId, let archived):
+            if archived { archivedChannelIds.insert(channelId) }
+            refresh(channels: true)
+        case .presence(let presence):
+            if presence.status == .online {
+                online.insert(presence.userId)
+            } else {
+                online.remove(presence.userId)
+            }
+        default:
+            break
+        }
+    }
+
+    private var refreshTask: Task<Void, Never>?
+    private var refreshChannels = false
+
+    // keli įvykiai iš eilės -> viena užklausa
+    private func refresh(channels: Bool) {
+        refreshChannels = refreshChannels || channels
+        refreshTask?.cancel()
+        refreshTask = Task {
+            try? await Task.sleep(for: .milliseconds(300))
+            guard !Task.isCancelled else { return }
+            if refreshChannels {
+                refreshChannels = false
+                await loadChannels()
+            }
+            await loadConversations()
         }
     }
 
