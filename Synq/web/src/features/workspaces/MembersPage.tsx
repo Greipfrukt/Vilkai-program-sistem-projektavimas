@@ -108,7 +108,7 @@ export function MembersPage() {
         <TextField
           label="Search"
           type="search"
-          placeholder="Search by name"
+          placeholder="Search members"
           value={search}
           maxLength={SEARCH_MAX}
           onChange={(e) => changeFilter(() => setSearch(e.target.value))}
@@ -153,7 +153,7 @@ export function MembersPage() {
             {data.items.map((m) => (
               <li key={m.userId} className="member-row">
                 <Avatar name={m.displayName} colorKey={m.userId} size={36} online={online.has(m.userId)} />
-                <div style={{ minWidth: 0 }}>
+                <div className="member-row__who">
                   <div className="member-row__name">
                     {m.displayName}
                     {m.userId === me.id && <span className="muted"> (you)</span>}
@@ -179,24 +179,26 @@ export function MembersPage() {
             <span className="muted">
               {from}–{to} of {data.total}
             </span>
-            <span style={{ display: 'flex', gap: 8 }}>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={offset === 0}
-                onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
-              >
-                Previous
-              </Button>
-              <Button
-                variant="secondary"
-                size="sm"
-                disabled={to >= data.total}
-                onClick={() => setOffset(offset + PAGE_SIZE)}
-              >
-                Next
-              </Button>
-            </span>
+            {(offset > 0 || to < data.total) && (
+              <span className="pager__buttons">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={offset === 0}
+                  onClick={() => setOffset(Math.max(0, offset - PAGE_SIZE))}
+                >
+                  Previous
+                </Button>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={to >= data.total}
+                  onClick={() => setOffset(offset + PAGE_SIZE)}
+                >
+                  Next
+                </Button>
+              </span>
+            )}
           </div>
         </>
       )}

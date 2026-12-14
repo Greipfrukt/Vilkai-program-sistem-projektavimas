@@ -43,7 +43,7 @@ export function RemoveMemberDialog({ workspace, member, onRemoved, onClose }: Pr
         </>
       }
     >
-      <p style={{ margin: 0 }}>
+      <p>
         Remove <strong>{member.displayName}</strong> from {workspace.name}? They will lose access to all its channels
         and conversations. To come back, they will need a new invitation.
       </p>

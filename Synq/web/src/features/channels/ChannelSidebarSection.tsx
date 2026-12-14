@@ -34,7 +34,7 @@ export function ChannelSidebarSection({ workspace }: { workspace: Workspace }) {
       </div>
 
       {isPending && (
-        <div style={{ padding: '4px 16px' }}>
+        <div className="nav-section__status">
           <Spinner label="Loading channels" />
         </div>
       )}

@@ -165,7 +165,7 @@ export function NoWorkspaces() {
         >
           Create one for your team, or ask someone to invite you.
         </EmptyState>
-        <div className="invite-section" style={{ margin: '24px auto 0' }}>
+        <div className="invite-section no-workspaces__invites">
           <MyInvitationsList hideWhenEmpty />
         </div>
         <CreateWorkspaceDialog open={creating} onClose={() => setCreating(false)} />

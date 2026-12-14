@@ -50,7 +50,7 @@
 
 .rail-error {
   color: var(--c-danger);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 /* Workspace apžvalga */
@@ -65,23 +65,18 @@
 
 .role-badge {
   display: inline-block;
-  padding: 1px 8px;
-  border-radius: 999px;
+  padding: 2px 8px;
+  border-radius: 4px;
   background: var(--c-surface-2);
   color: var(--c-text-muted);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
+  line-height: 16px;
   white-space: nowrap;
 }
 
 .role-badge--OWNER {
-  background: var(--c-accent-soft);
-  color: var(--c-accent-hover);
-}
-
-.role-badge--ADMINISTRATOR {
-  background: #e6f4ec;
-  color: #2a7a50;
+  color: var(--c-text);
 }
 
 /* Narių sąrašas */
@@ -112,7 +107,7 @@
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
   gap: 4px 12px;
-  padding: 10px 14px;
+  padding: 12px 16px;
 }
 
 .member-row + .member-row {
@@ -124,16 +119,20 @@
   flex-wrap: wrap;
   grid-column: 2 / -1;
   gap: 4px;
-  margin-left: -10px;
+  margin-left: -12px;
 }
 
 .member-row__actions:empty {
   display: none;
 }
 
+.member-row__who {
+  min-width: 0;
+}
+
 .member-row__name {
   overflow: hidden;
-  font-weight: 600;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -141,6 +140,7 @@
 .member-row__email {
   overflow: hidden;
   font-size: 13px;
+  line-height: 20px;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -166,6 +166,16 @@
   gap: 12px;
   margin-top: 12px;
   font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+.no-workspaces__invites {
+  margin: 24px auto 0;
+}
+
+.pager__buttons {
+  display: flex;
+  gap: 8px;
 }
 
 .rail-item--invites {
@@ -178,12 +188,13 @@
   right: -2px;
   min-width: 18px;
   height: 18px;
-  padding: 0 5px;
+  padding: 0 6px;
   border-radius: 999px;
   background: var(--c-danger);
   color: #fff;
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 18px;
   text-align: center;
 }

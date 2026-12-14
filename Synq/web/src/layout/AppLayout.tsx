@@ -52,7 +52,7 @@ export function Page({ title, actions, children }: { title: ReactNode; actions?:
         <h1 className="main__title" ref={heading}>
           {title}
         </h1>
-        {actions && <div style={{ marginLeft: 'auto', display: 'flex', gap: 8 }}>{actions}</div>}
+        {actions && <div className="main__actions">{actions}</div>}
       </header>
       <div className="main__body">{children}</div>
     </>

@@ -42,7 +42,7 @@ export function TransferOwnershipDialog({ workspace, member, onClose }: Props) {
         </>
       }
     >
-      <p style={{ margin: 0 }}>
+      <p>
         Make <strong>{member.displayName}</strong> the owner of {workspace.name}? You will become an admin, and only the
         new owner can give ownership back.
       </p>

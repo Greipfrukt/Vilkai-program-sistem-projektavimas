@@ -47,7 +47,7 @@ export function ConversationSidebarSection({ workspaceId }: { workspaceId: strin
         </button>
       </div>
       {isPending && (
-        <div style={{ padding: '4px 16px' }}>
+        <div className="nav-section__status">
           <Spinner label="Loading conversations" />
         </div>
       )}
