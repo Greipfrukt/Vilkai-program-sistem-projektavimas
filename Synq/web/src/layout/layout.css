@@ -161,12 +161,9 @@
   white-space: nowrap;
 }
 
-.nav-link-btn {
-  min-height: 32px;
-  margin: 2px 8px;
-  padding: 0 8px;
+.nav-item--button {
+  width: calc(100% - 16px);
   border: 0;
-  border-radius: var(--radius);
   background: transparent;
   color: var(--c-text-muted);
   font: inherit;
@@ -175,8 +172,7 @@
   cursor: pointer;
 }
 
-.nav-link-btn:hover {
-  background: var(--c-surface-2);
+.nav-item--button:hover {
   color: var(--c-text);
 }
 

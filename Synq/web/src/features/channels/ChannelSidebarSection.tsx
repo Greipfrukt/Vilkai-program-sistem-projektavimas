@@ -20,18 +20,6 @@ export function ChannelSidebarSection({ workspace }: { workspace: Workspace }) {
     <div className="nav-section">
       <div className="nav-section__head">
         <span>Channels</span>
-        {/* Kurti kanalus gali tik savininkas ir administratoriai (FR-009) */}
-        {canCreate && (
-          <button
-            type="button"
-            className="icon-btn"
-            title="Create channel"
-            aria-label="Create channel"
-            onClick={() => setCreating(true)}
-          >
-            <Icon name="plus" />
-          </button>
-        )}
       </div>
 
       {isPending && (
@@ -64,6 +52,16 @@ export function ChannelSidebarSection({ workspace }: { workspace: Workspace }) {
         </span>
         <span className="nav-item__label">Browse channels</span>
       </NavLink>
+
+      {/* Kurti kanalus gali tik savininkas ir administratoriai (FR-009) */}
+      {canCreate && (
+        <button type="button" className="nav-item nav-item--button" onClick={() => setCreating(true)}>
+          <span className="nav-item__icon" aria-hidden>
+            <Icon name="plus" />
+          </span>
+          <span className="nav-item__label">Add channel</span>
+        </button>
+      )}
 
       {canCreate && <CreateChannelDialog workspaceId={workspace.id} open={creating} onClose={() => setCreating(false)} />}
     </div>

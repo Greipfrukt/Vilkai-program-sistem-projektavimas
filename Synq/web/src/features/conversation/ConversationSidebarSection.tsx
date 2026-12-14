@@ -37,15 +37,6 @@ export function ConversationSidebarSection({ workspaceId }: { workspaceId: strin
     <div className="nav-section">
       <div className="nav-section__head">
         <span>Direct messages</span>
-        <button
-          type="button"
-          className="icon-btn"
-          title="New message"
-          aria-label="New message"
-          onClick={() => setCreating(true)}
-        >
-          <Icon name="plus" />
-        </button>
       </div>
       {isPending && (
         <div className="nav-section__status">
@@ -75,6 +66,12 @@ export function ConversationSidebarSection({ workspaceId }: { workspaceId: strin
           <UnreadBadge conversation={c} />
         </NavLink>
       ))}
+      <button type="button" className="nav-item nav-item--button" onClick={() => setCreating(true)}>
+        <span className="nav-item__icon" aria-hidden>
+          <Icon name="plus" />
+        </span>
+        <span className="nav-item__label">New message</span>
+      </button>
       <NewConversationDialog workspaceId={workspaceId} open={creating} onClose={() => setCreating(false)} />
     </div>
   )
