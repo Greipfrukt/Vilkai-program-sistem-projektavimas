@@ -8,7 +8,7 @@
 
 .auth-card {
   width: min(420px, 100%);
-  padding: 28px;
+  padding: 32px;
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
   background: var(--c-bg);
@@ -16,13 +16,13 @@
 
 .auth-card__brand {
   margin-bottom: 4px;
-  font-size: 22px;
-  font-weight: 800;
+  font-size: 24px;
+  font-weight: 600;
   text-align: center;
 }
 
 .auth-card__tagline {
-  margin: 0 0 20px;
+  margin: 0 0 24px;
   color: var(--c-text-muted);
   font-size: 14px;
   text-align: center;
@@ -31,17 +31,25 @@
 .auth-tabs {
   display: grid;
   grid-template-columns: 1fr 1fr;
-  margin-bottom: 20px;
+  margin-bottom: 24px;
   border-bottom: 1px solid var(--c-border);
 }
 
 .auth-tabs a {
   padding: 8px 0;
-  border-bottom: 3px solid transparent;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
   color: var(--c-text-muted);
-  font-weight: 600;
+  font-weight: 500;
   text-align: center;
   text-decoration: none;
+  transition:
+    color 120ms ease,
+    border-color 120ms ease;
+}
+
+.auth-tabs a:hover {
+  color: var(--c-text);
 }
 
 .auth-tabs a.active {
@@ -52,7 +60,7 @@
 .auth-form {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 16px;
 }
 
 .auth-card__switch {
@@ -64,5 +72,5 @@
 
 .auth-card__switch a {
   color: var(--c-accent);
-  font-weight: 600;
+  font-weight: 500;
 }

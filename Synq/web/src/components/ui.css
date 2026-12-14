@@ -99,6 +99,7 @@
 }
 .field__count {
   margin-left: auto;
+  font-variant-numeric: tabular-nums;
   color: var(--c-text-muted);
 }
 

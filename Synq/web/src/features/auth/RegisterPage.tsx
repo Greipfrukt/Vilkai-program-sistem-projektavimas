@@ -92,7 +92,7 @@ export function RegisterPage() {
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
           error={errors.displayName}
-          hint="Shown next to your messages."
+          hint="Shown next to your messages"
         />
         <TextField
           label="Password"
@@ -103,7 +103,7 @@ export function RegisterPage() {
           value={password}
           onChange={(e) => setPassword(e.target.value)}
           error={errors.password}
-          hint={`At least ${LIMITS.passwordMin} characters.`}
+          hint={`At least ${LIMITS.passwordMin} characters`}
         />
         <Button type="submit" block loading={submitting}>
           Create account
