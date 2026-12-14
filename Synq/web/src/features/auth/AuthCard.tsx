@@ -1,8 +1,20 @@
-import type { ReactNode } from 'react'
+import { useEffect, type ReactNode } from 'react'
+import { documentTitle } from '../../layout/pageTitle'
 import './auth.css'
 
 /** Bendras prisijungimo ir registracijos rėmas (W-01, W-02). */
-export function AuthCard({ title, children, footer }: { title: string; children: ReactNode; footer: ReactNode }) {
+type Props = {
+  title: string
+  pageTitle: string
+  children: ReactNode
+  footer: ReactNode
+}
+
+export function AuthCard({ title, pageTitle, children, footer }: Props) {
+  useEffect(() => {
+    document.title = documentTitle(pageTitle)
+  }, [pageTitle])
+
   return (
     <div className="auth-page">
       <section className="auth-card" aria-labelledby="auth-title">

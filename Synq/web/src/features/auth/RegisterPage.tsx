@@ -65,6 +65,7 @@ export function RegisterPage() {
   return (
     <AuthCard
       title="Create your account"
+      pageTitle="Create account"
       footer={
         <>
           Already have an account? <Link to="/login" replace state={location.state}>

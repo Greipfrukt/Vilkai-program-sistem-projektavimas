@@ -46,6 +46,7 @@ export function LoginPage() {
   return (
     <AuthCard
       title="Sign in to Synq"
+      pageTitle="Sign in"
       footer={
         <>
           No account yet? <Link to="/register" replace state={location.state}>
