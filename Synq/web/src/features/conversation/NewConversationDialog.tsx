@@ -11,6 +11,7 @@ import { useDebouncedValue } from '../../components/useDebouncedValue'
 import { useCurrentUser } from '../auth/authContext'
 import { useMembers, type Member } from '../workspaces/queries'
 import { useCreateConversation } from './queries'
+import { Icon } from '../../components/Icon'
 
 export const MAX_OTHER_PARTICIPANTS = 19
 
@@ -86,7 +87,7 @@ export function NewConversationDialog({ workspaceId, open, onClose }: Props) {
         <div className="picked" aria-label="Selected people">
           {selected.map((m) => (
             <button key={m.userId} type="button" className="picked__chip" onClick={() => toggle(m)}>
-              {m.displayName} <span aria-hidden>×</span>
+              {m.displayName} <Icon name="x" size={12} />
               <span className="visually-hidden">Remove</span>
             </button>
           ))}

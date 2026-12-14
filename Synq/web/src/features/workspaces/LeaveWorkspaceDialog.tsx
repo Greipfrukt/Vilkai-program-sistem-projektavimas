@@ -17,7 +17,7 @@ export function LeaveWorkspaceDialog({ workspace, onClose }: { workspace: Worksp
   if (!canLeaveWorkspace(workspace.myRole)) {
     return (
       <Modal open title="Leave workspace" onClose={onClose} footer={<Button onClick={onClose}>Got it</Button>}>
-        <p style={{ margin: 0 }}>
+        <p>
           You own {workspace.name}, so you can’t leave it yet. First choose “Make owner” next to another member.
         </p>
       </Modal>
@@ -51,7 +51,7 @@ export function LeaveWorkspaceDialog({ workspace, onClose }: { workspace: Worksp
         </>
       }
     >
-      <p style={{ margin: 0 }}>
+      <p>
         Leave <strong>{workspace.name}</strong>? You will lose access to all its channels and conversations. To come
         back, you will need a new invitation.
       </p>

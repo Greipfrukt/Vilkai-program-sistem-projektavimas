@@ -6,6 +6,7 @@ import { useConversations } from '../conversation/queries'
 import { canManageWorkspace, type Workspace } from '../workspaces/queries'
 import { CreateChannelDialog } from './CreateChannelDialog'
 import { useJoinedChannels } from './queries'
+import { Icon } from '../../components/Icon'
 
 /** Šoninio meniu skyrius „Channels“: kanalai, kuriuose dalyvauju, katalogas ir kūrimas. */
 export function ChannelSidebarSection({ workspace }: { workspace: Workspace }) {
@@ -19,22 +20,10 @@ export function ChannelSidebarSection({ workspace }: { workspace: Workspace }) {
     <div className="nav-section">
       <div className="nav-section__head">
         <span>Channels</span>
-        {/* Kurti kanalus gali tik savininkas ir administratoriai (FR-009) */}
-        {canCreate && (
-          <button
-            type="button"
-            className="icon-btn"
-            title="Create channel"
-            aria-label="Create channel"
-            onClick={() => setCreating(true)}
-          >
-            +
-          </button>
-        )}
       </div>
 
       {isPending && (
-        <div style={{ padding: '4px 16px' }}>
+        <div className="nav-section__status">
           <Spinner label="Loading channels" />
         </div>
       )}
@@ -49,7 +38,7 @@ export function ChannelSidebarSection({ workspace }: { workspace: Workspace }) {
             className={`nav-item${conversation && conversation.unreadCount > 0 ? ' nav-item--unread' : ''}`}
           >
             <span className="nav-item__icon" aria-label={c.visibility === 'PRIVATE' ? 'Private' : 'Public'}>
-              {c.visibility === 'PRIVATE' ? '🔒' : '#'}
+              <Icon name={c.visibility === 'PRIVATE' ? 'lock' : 'hash'} />
             </span>
             <span className="nav-item__label">{c.name}</span>
             <UnreadBadge conversation={conversation} />
@@ -59,10 +48,20 @@ export function ChannelSidebarSection({ workspace }: { workspace: Workspace }) {
 
       <NavLink to={`${base}/channels`} end className="nav-item">
         <span className="nav-item__icon" aria-hidden>
-          ⌕
+          <Icon name="compass" />
         </span>
         <span className="nav-item__label">Browse channels</span>
       </NavLink>
+
+      {/* Kurti kanalus gali tik savininkas ir administratoriai (FR-009) */}
+      {canCreate && (
+        <button type="button" className="nav-item nav-item--button" onClick={() => setCreating(true)}>
+          <span className="nav-item__icon" aria-hidden>
+            <Icon name="plus" />
+          </span>
+          <span className="nav-item__label">Add channel</span>
+        </button>
+      )}
 
       {canCreate && <CreateChannelDialog workspaceId={workspace.id} open={creating} onClose={() => setCreating(false)} />}
     </div>

@@ -44,7 +44,7 @@ export function CreateWorkspaceDialog({ open, onClose }: { open: boolean; onClos
   return (
     <Modal
       open={open}
-      title="Create workspace"
+      title="Create a workspace"
       onClose={close}
       onSubmit={submit}
       footer={
@@ -53,20 +53,18 @@ export function CreateWorkspaceDialog({ open, onClose }: { open: boolean; onClos
             Cancel
           </Button>
           <Button type="submit" loading={create.isPending}>
-            Create
+            Create workspace
           </Button>
         </>
       }
     >
       <TextField
         label="Workspace name"
-        placeholder="e.g. Vilkai team"
         value={name}
         onChange={(e) => setName(e.target.value)}
         maxLength={LIMITS.workspaceNameMax}
-        showCount
         error={error}
-        hint="You will be the owner."
+        hint={`${LIMITS.workspaceNameMin}–${LIMITS.workspaceNameMax} characters. You will be the Owner.`}
         autoFocus
       />
     </Modal>

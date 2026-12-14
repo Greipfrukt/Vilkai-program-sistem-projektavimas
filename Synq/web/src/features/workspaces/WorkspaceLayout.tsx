@@ -19,9 +19,10 @@ import { SearchNavItem } from '../search/SearchNavItem'
 import { AccessRemoved } from './AccessRemoved'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
 import { rememberWorkspace } from './lastWorkspace'
-import { canManageWorkspace, forgetOtherWorkspaces, useWorkspace, type Workspace } from './queries'
+import { forgetOtherWorkspaces, useWorkspace, type Workspace } from './queries'
 import { useAccessRevoked } from './useAccessRevoked'
 import { WorkspaceRail } from './WorkspaceRail'
+import { Icon } from '../../components/Icon'
 
 /** Kontekstas vaikiniams maršrutams: <Outlet context={workspace} />. */
 export type WorkspaceOutletContext = { workspace: Workspace }
@@ -118,7 +119,7 @@ function WorkspaceSidebar({ workspace }: { workspace: Workspace }) {
         <div className="nav-section">
           <NavLink to={base} end className="nav-item">
             <span className="nav-item__icon" aria-hidden>
-              ⌂
+              <Icon name="home" />
             </span>
             <span className="nav-item__label">Overview</span>
           </NavLink>
@@ -126,19 +127,11 @@ function WorkspaceSidebar({ workspace }: { workspace: Workspace }) {
           <NotificationsNavItem workspaceId={workspace.id} />
           <NavLink to={`${base}/members`} className="nav-item">
             <span className="nav-item__icon" aria-hidden>
-              @
+              <Icon name="users" />
             </span>
             <span className="nav-item__label">Members</span>
             <span className="muted">{workspace.memberCount}</span>
           </NavLink>
-          {canManageWorkspace(workspace.myRole) && (
-            <NavLink to={`${base}/invitations`} className="nav-item">
-              <span className="nav-item__icon" aria-hidden>
-                +
-              </span>
-              <span className="nav-item__label">Invite people</span>
-            </NavLink>
-          )}
         </div>
         <ChannelSidebarSection workspace={workspace} />
         <ConversationSidebarSection workspaceId={workspace.id} />
@@ -165,7 +158,7 @@ export function NoWorkspaces() {
         >
           Create one for your team, or ask someone to invite you.
         </EmptyState>
-        <div className="invite-section" style={{ margin: '24px auto 0' }}>
+        <div className="invite-section no-workspaces__invites">
           <MyInvitationsList hideWhenEmpty />
         </div>
         <CreateWorkspaceDialog open={creating} onClose={() => setCreating(false)} />

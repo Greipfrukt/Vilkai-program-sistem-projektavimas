@@ -18,19 +18,20 @@
   position: absolute;
   left: -12px;
   width: 4px;
-  height: 0;
+  height: 32px;
   border-radius: 0 4px 4px 0;
   background: var(--c-rail-text);
   content: '';
-  transition: height 0.15s;
+  transform: scaleY(0);
+  transition: transform 0.15s ease-out;
 }
 
 .rail-item:hover::before {
-  height: 16px;
+  transform: scaleY(0.5);
 }
 
 .rail-item.active::before {
-  height: 32px;
+  transform: scaleY(1);
 }
 
 .rail-item.active .avatar {
@@ -40,7 +41,6 @@
 
 .rail-item--add {
   border: 1px dashed currentColor;
-  font-size: 22px;
   opacity: 0.75;
 }
 
@@ -50,7 +50,7 @@
 
 .rail-error {
   color: var(--c-danger);
-  font-weight: 800;
+  font-weight: 600;
 }
 
 /* Workspace apžvalga */
@@ -65,23 +65,18 @@
 
 .role-badge {
   display: inline-block;
-  padding: 1px 8px;
-  border-radius: 999px;
+  padding: 2px 8px;
+  border-radius: 4px;
   background: var(--c-surface-2);
   color: var(--c-text-muted);
   font-size: 12px;
-  font-weight: 600;
+  font-weight: 500;
+  line-height: 16px;
   white-space: nowrap;
 }
 
 .role-badge--OWNER {
-  background: var(--c-accent-soft);
-  color: var(--c-accent-hover);
-}
-
-.role-badge--ADMINISTRATOR {
-  background: #e6f4ec;
-  color: #2a7a50;
+  color: var(--c-text);
 }
 
 /* Narių sąrašas */
@@ -99,62 +94,79 @@
   }
 }
 
-.member-list {
-  margin: 0;
-  padding: 0;
+.member-table__wrap {
+  overflow-x: auto;
   border: 1px solid var(--c-border);
   border-radius: var(--radius-lg);
-  list-style: none;
 }
 
-.member-row {
-  display: grid;
-  grid-template-columns: auto minmax(0, 1fr) auto auto;
-  align-items: center;
-  gap: 4px 12px;
-  padding: 10px 14px;
+.member-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
 }
 
-.member-row + .member-row {
+.member-table th {
+  height: 36px;
+  padding: 0 16px;
+  border-bottom: 1px solid var(--c-border);
+  background: var(--c-surface);
+  color: var(--c-text-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  text-align: left;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.member-table td {
+  height: 56px;
+  padding: 0 16px;
+  vertical-align: middle;
+}
+
+.member-table tbody tr + tr td {
   border-top: 1px solid var(--c-border);
 }
 
-.member-row__actions {
+.member-table__who {
   display: flex;
-  flex-wrap: wrap;
-  grid-column: 2 / -1;
-  gap: 4px;
-  margin-left: -10px;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
 }
 
-.member-row__actions:empty {
-  display: none;
-}
-
-.member-row__name {
+.member-table__name {
   overflow: hidden;
-  font-weight: 600;
+  font-weight: 500;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.member-row__email {
-  overflow: hidden;
-  font-size: 13px;
-  text-overflow: ellipsis;
+.member-table__email,
+.member-table__joined {
   white-space: nowrap;
 }
 
-.member-row__joined {
-  font-size: 13px;
+.member-table .member-table__action {
+  text-align: right;
   white-space: nowrap;
+}
+
+.member-table__buttons {
+  display: inline-flex;
+  gap: 8px;
+}
+
+.member-table__role {
+  min-height: 32px;
+  padding: 0 8px;
 }
 
 @media (max-width: 760px) {
-  .member-row {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-  }
-  .member-row__joined {
+  .member-table__email,
+  .member-table__joined {
     display: none;
   }
 }
@@ -166,10 +178,16 @@
   gap: 12px;
   margin-top: 12px;
   font-size: 14px;
+  font-variant-numeric: tabular-nums;
 }
 
-.rail-item--invites {
-  font-size: 20px;
+.no-workspaces__invites {
+  margin: 24px auto 0;
+}
+
+.pager__buttons {
+  display: flex;
+  gap: 8px;
 }
 
 .rail-badge {
@@ -178,12 +196,13 @@
   right: -2px;
   min-width: 18px;
   height: 18px;
-  padding: 0 5px;
+  padding: 0 6px;
   border-radius: 999px;
   background: var(--c-danger);
-  color: #fff;
+  color: var(--c-on-accent);
   font-size: 11px;
-  font-weight: 700;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
   line-height: 18px;
   text-align: center;
 }

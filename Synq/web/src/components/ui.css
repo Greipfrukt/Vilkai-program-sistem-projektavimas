@@ -31,7 +31,7 @@
 }
 .btn--primary {
   background: var(--c-accent);
-  color: #fff;
+  color: var(--c-on-accent);
 }
 .btn--primary:hover:not(:disabled) {
   background: var(--c-accent-hover);
@@ -46,7 +46,7 @@
 }
 .btn--danger {
   background: var(--c-danger);
-  color: #fff;
+  color: var(--c-on-accent);
 }
 .btn--ghost {
   background: transparent;
@@ -177,22 +177,28 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 18px 20px 0;
+  padding: 16px 16px 16px 24px;
+  border-bottom: 1px solid var(--c-border);
 }
 .modal__title {
   font-size: 18px;
+  font-weight: 600;
 }
 .modal__body {
   display: flex;
   flex-direction: column;
-  gap: 14px;
-  padding: 16px 20px;
+  gap: 16px;
+  padding: 20px 24px;
+}
+.modal__body > p {
+  margin: 0;
 }
 .modal__footer {
   display: flex;
   justify-content: flex-end;
   gap: 8px;
-  padding: 0 20px 18px;
+  padding: 16px 24px;
+  border-top: 1px solid var(--c-border);
 }
 
 /* Spinner */
@@ -230,8 +236,8 @@
   flex: none;
   place-items: center;
   border-radius: 50%;
-  color: #fff;
-  font-weight: 700;
+  color: var(--c-on-accent);
+  font-weight: 600;
   user-select: none;
 }
 .avatar__dot {
@@ -296,6 +302,9 @@
   margin-top: 2px;
   color: var(--c-text-muted);
   font-size: 12px;
+}
+.icon {
+  flex: none;
 }
 .icon-btn {
   display: inline-grid;

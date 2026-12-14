@@ -6,6 +6,7 @@ import { useOnlineUsers } from '../presence/queries'
 import { unreadBadge, type Conversation } from './conversations'
 import { NewConversationDialog } from './NewConversationDialog'
 import { useConversations } from './queries'
+import { Icon } from '../../components/Icon'
 
 export function UnreadBadge({ conversation }: { conversation: Conversation | undefined }) {
   const badge = unreadBadge(conversation)
@@ -36,18 +37,9 @@ export function ConversationSidebarSection({ workspaceId }: { workspaceId: strin
     <div className="nav-section">
       <div className="nav-section__head">
         <span>Direct messages</span>
-        <button
-          type="button"
-          className="icon-btn"
-          title="New message"
-          aria-label="New message"
-          onClick={() => setCreating(true)}
-        >
-          +
-        </button>
       </div>
       {isPending && (
-        <div style={{ padding: '4px 16px' }}>
+        <div className="nav-section__status">
           <Spinner label="Loading conversations" />
         </div>
       )}
@@ -61,7 +53,7 @@ export function ConversationSidebarSection({ workspaceId }: { workspaceId: strin
         >
           {c.type === 'GROUP' ? (
             <span className="nav-item__icon" aria-hidden>
-              ⋯
+              <Icon name="users" />
             </span>
           ) : (
             <span className="nav-item__icon" aria-label={otherIsOnline(c) ? 'Online' : 'Offline'}>
@@ -74,6 +66,12 @@ export function ConversationSidebarSection({ workspaceId }: { workspaceId: strin
           <UnreadBadge conversation={c} />
         </NavLink>
       ))}
+      <button type="button" className="nav-item nav-item--button" onClick={() => setCreating(true)}>
+        <span className="nav-item__icon" aria-hidden>
+          <Icon name="plus" />
+        </span>
+        <span className="nav-item__label">New message</span>
+      </button>
       <NewConversationDialog workspaceId={workspaceId} open={creating} onClose={() => setCreating(false)} />
     </div>
   )

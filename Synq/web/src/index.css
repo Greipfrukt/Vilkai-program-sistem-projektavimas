@@ -21,6 +21,9 @@
   --c-online: #3aa55d;
   --c-focus: #7da2ff;
   --c-focus-ring: #2f5bd3;
+  --c-on-accent: #ffffff;
+  --c-offline: #9aa1ad;
+  --c-highlight: #fff1b8;
 
   --radius: 8px;
   --radius-lg: 12px;

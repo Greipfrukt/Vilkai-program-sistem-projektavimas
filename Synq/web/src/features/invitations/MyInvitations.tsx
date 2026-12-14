@@ -6,6 +6,7 @@ import { Spinner } from '../../components/Spinner'
 import { useToast } from '../../components/toastContext'
 import { invitationProblem, useJoinWorkspace, useMyInvitations } from './queries'
 import './invitations.css'
+import { Icon } from '../../components/Icon'
 
 export function MyInvitationsList({ hideWhenEmpty = false }: { hideWhenEmpty?: boolean }) {
   const { data: invitations, error, isPending } = useMyInvitations()
@@ -61,11 +62,12 @@ export function MyInvitationsRailButton() {
   return (
     <NavLink
       to="/invitations"
-      className="rail-item rail-item--invites"
+      className="rail-item"
       title="Pending invitations"
       aria-label={`${invitations.length} pending invitations`}
     >
-      ✉<span className="rail-badge">{invitations.length}</span>
+      <Icon name="mail" size={20} />
+      <span className="rail-badge">{invitations.length}</span>
     </NavLink>
   )
 }

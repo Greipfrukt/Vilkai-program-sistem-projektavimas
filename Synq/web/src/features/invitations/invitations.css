@@ -5,8 +5,8 @@
 
 .invite-section__title {
   margin: 0 0 12px;
-  font-size: 15px;
-  font-weight: 700;
+  font-size: 16px;
+  font-weight: 600;
 }
 
 .invite-form {
@@ -37,6 +37,24 @@
   display: grid;
   grid-template-columns: minmax(0, 1fr) auto auto;
   gap: 8px;
+}
+
+.invite-dialog__link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.invite-dialog__pending {
+  align-self: flex-start;
+  color: var(--c-accent);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.invite-dialog__pending:hover {
+  text-decoration: underline;
 }
 
 .invite-list {
@@ -74,7 +92,7 @@
 .invite-card__workspace {
   margin: 4px 0 6px;
   font-size: 20px;
-  font-weight: 700;
+  font-weight: 600;
   text-align: center;
 }
 
