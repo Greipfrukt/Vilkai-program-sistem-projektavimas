@@ -95,7 +95,25 @@
   color: var(--c-text-muted);
 }
 .field__error {
+  display: inline-flex;
+  align-items: flex-start;
+  gap: 6px;
   color: var(--c-danger);
+}
+.field__error::before {
+  content: '!';
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-top: 1px;
+  border-radius: 50%;
+  background: var(--c-danger);
+  color: var(--c-bg);
+  font-size: 10px;
+  font-weight: 600;
+  line-height: 1;
 }
 .field__count {
   margin-left: auto;

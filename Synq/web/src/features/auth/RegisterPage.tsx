@@ -64,9 +64,12 @@ export function RegisterPage() {
 
   return (
     <AuthCard
+      title="Create your account"
       footer={
         <>
-          Already have an account? <Link to="/login" replace state={location.state}>Log in</Link>
+          Already have an account? <Link to="/login" replace state={location.state}>
+            Sign in
+          </Link>
         </>
       }
     >
@@ -88,11 +91,9 @@ export function RegisterPage() {
           name="displayName"
           autoComplete="nickname"
           maxLength={LIMITS.displayNameMax}
-          showCount
           value={displayName}
           onChange={(e) => setDisplayName(e.target.value)}
           error={errors.displayName}
-          hint="Shown next to your messages"
         />
         <TextField
           label="Password"

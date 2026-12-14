@@ -35,7 +35,7 @@ export function LoginPage() {
       navigate(from, { replace: true })
     } catch (error) {
       // 401 INVALID_CREDENTIALS: tas pats tekstas, nesvarbu, ar blogas el. paštas, ar slaptažodis.
-      if (error instanceof ApiError && error.status === 401) setFormError('Invalid email or password.')
+      if (error instanceof ApiError && error.status === 401) setErrors({ password: 'Invalid email or password.' })
       else setFormError(errorMessage(error))
       setPassword('')
     } finally {
@@ -45,9 +45,12 @@ export function LoginPage() {
 
   return (
     <AuthCard
+      title="Sign in to Synq"
       footer={
         <>
-          No account yet? <Link to="/register" replace state={location.state}>Register</Link>
+          No account yet? <Link to="/register" replace state={location.state}>
+            Create an account
+          </Link>
         </>
       }
     >
@@ -75,7 +78,7 @@ export function LoginPage() {
           error={errors.password}
         />
         <Button type="submit" block loading={submitting}>
-          Log in
+          Sign in
         </Button>
       </form>
     </AuthCard>
