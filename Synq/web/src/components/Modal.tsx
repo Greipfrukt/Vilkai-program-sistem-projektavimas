@@ -1,6 +1,8 @@
 import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react'
 import { Icon } from './Icon'
 
+const FIRST_FIELD = 'input:not([type="hidden"]):not([readonly]):not(:disabled), textarea:not(:disabled), select:not(:disabled)'
+
 type Props = {
   open: boolean
   title: string
@@ -22,7 +24,10 @@ export function Modal({ open, title, onClose, children, footer, onSubmit }: Prop
   useEffect(() => {
     const dialog = ref.current
     if (!dialog) return
-    if (open && !dialog.open) dialog.showModal()
+    if (open && !dialog.open) {
+      dialog.showModal()
+      dialog.querySelector<HTMLElement>(FIRST_FIELD)?.focus()
+    }
     if (!open && dialog.open) dialog.close()
   }, [open])
 

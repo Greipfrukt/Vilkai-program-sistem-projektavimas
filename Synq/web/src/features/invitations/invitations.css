@@ -39,6 +39,24 @@
   gap: 8px;
 }
 
+.invite-dialog__link {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 8px;
+}
+
+.invite-dialog__pending {
+  align-self: flex-start;
+  color: var(--c-accent);
+  font-size: 14px;
+  font-weight: 500;
+  text-decoration: none;
+}
+
+.invite-dialog__pending:hover {
+  text-decoration: underline;
+}
+
 .invite-list {
   margin: 0;
   padding: 0;

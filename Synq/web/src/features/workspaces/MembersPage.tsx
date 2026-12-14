@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { Link, useOutletContext } from 'react-router-dom'
+import { useOutletContext } from 'react-router-dom'
 import { errorMessage } from '../../api/client'
 import { Avatar } from '../../components/Avatar'
 import { Button } from '../../components/Button'
@@ -10,6 +10,7 @@ import { SelectField, TextField } from '../../components/TextField'
 import { useDebouncedValue } from '../../components/useDebouncedValue'
 import { Page } from '../../layout/AppLayout'
 import { useCurrentUser } from '../auth/authContext'
+import { InviteDialog } from '../invitations/InviteDialog'
 import { useOnlineUsers } from '../presence/queries'
 import { LeaveWorkspaceDialog } from './LeaveWorkspaceDialog'
 import { MemberRole, MemberRowActions } from './MemberActions'
@@ -49,6 +50,7 @@ export function MembersPage() {
   const [removing, setRemoving] = useState<Member | null>(null)
   const [newOwner, setNewOwner] = useState<Member | null>(null)
   const [leaving, setLeaving] = useState(false)
+  const [inviting, setInviting] = useState(false)
   const q = useDebouncedValue(search.trim())
 
   const { data, error, isPending, isFetching } = useMembers(workspace.id, {
@@ -106,9 +108,9 @@ export function MembersPage() {
             Leave workspace
           </Button>
           {canManage && (
-            <Link to={`/w/${workspace.id}/invitations`} className="btn btn--primary btn--sm">
+            <Button size="sm" onClick={() => setInviting(true)}>
               Invite people
-            </Link>
+            </Button>
           )}
         </>
       }
@@ -262,6 +264,7 @@ export function MembersPage() {
         />
       )}
       {leaving && <LeaveWorkspaceDialog workspace={workspace} onClose={() => setLeaving(false)} />}
+      {inviting && <InviteDialog workspaceId={workspace.id} onClose={() => setInviting(false)} />}
     </Page>
   )
 }
