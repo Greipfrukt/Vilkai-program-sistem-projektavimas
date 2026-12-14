@@ -19,7 +19,7 @@ import { SearchNavItem } from '../search/SearchNavItem'
 import { AccessRemoved } from './AccessRemoved'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
 import { rememberWorkspace } from './lastWorkspace'
-import { canManageWorkspace, forgetOtherWorkspaces, useWorkspace, type Workspace } from './queries'
+import { forgetOtherWorkspaces, useWorkspace, type Workspace } from './queries'
 import { useAccessRevoked } from './useAccessRevoked'
 import { WorkspaceRail } from './WorkspaceRail'
 import { Icon } from '../../components/Icon'
@@ -132,14 +132,6 @@ function WorkspaceSidebar({ workspace }: { workspace: Workspace }) {
             <span className="nav-item__label">Members</span>
             <span className="muted">{workspace.memberCount}</span>
           </NavLink>
-          {canManageWorkspace(workspace.myRole) && (
-            <NavLink to={`${base}/invitations`} className="nav-item">
-              <span className="nav-item__icon" aria-hidden>
-                <Icon name="userPlus" />
-              </span>
-              <span className="nav-item__label">Invite people</span>
-            </NavLink>
-          )}
         </div>
         <ChannelSidebarSection workspace={workspace} />
         <ConversationSidebarSection workspaceId={workspace.id} />

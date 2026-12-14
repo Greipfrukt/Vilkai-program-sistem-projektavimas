@@ -1,6 +1,6 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
-import { useOutletContext } from 'react-router-dom'
+import { Link, useOutletContext } from 'react-router-dom'
 import { errorMessage } from '../../api/client'
 import { Avatar } from '../../components/Avatar'
 import { Button } from '../../components/Button'
@@ -12,9 +12,10 @@ import { Page } from '../../layout/AppLayout'
 import { useCurrentUser } from '../auth/authContext'
 import { useOnlineUsers } from '../presence/queries'
 import { LeaveWorkspaceDialog } from './LeaveWorkspaceDialog'
-import { MemberActions } from './MemberActions'
+import { MemberRole, MemberRowActions } from './MemberActions'
 import { memberActions } from './memberPermissions'
 import {
+  canManageWorkspace,
   keys,
   refreshMembership,
   ROLE_LABEL,
@@ -89,6 +90,9 @@ export function MembersPage() {
   }
 
   const filtered = Boolean(q || role)
+  const canManage = canManageWorkspace(myRole)
+  // El. paštas ateina tik savininkui ir administratoriams
+  const showEmail = Boolean(data?.items.some((m) => m.email))
   const from = data && data.items.length > 0 ? data.offset + 1 : 0
   const to = data ? data.offset + data.items.length : 0
 
@@ -101,6 +105,11 @@ export function MembersPage() {
           <Button variant="secondary" size="sm" onClick={() => setLeaving(true)}>
             Leave workspace
           </Button>
+          {canManage && (
+            <Link to={`/w/${workspace.id}/invitations`} className="btn btn--primary btn--sm">
+              Invite people
+            </Link>
+          )}
         </>
       }
     >
@@ -149,32 +158,64 @@ export function MembersPage() {
 
       {data && data.items.length > 0 && (
         <>
-          <ul className="member-list" aria-busy={isFetching}>
-            {data.items.map((m) => (
-              <li key={m.userId} className="member-row">
-                <Avatar name={m.displayName} colorKey={m.userId} size={36} online={online.has(m.userId)} />
-                <div className="member-row__who">
-                  <div className="member-row__name">
-                    {m.displayName}
-                    {m.userId === me.id && <span className="muted"> (you)</span>}
-                  </div>
-                  {/* El. paštas ateina tik savininkui ir administratoriams */}
-                  {m.email && <div className="member-row__email muted">{m.email}</div>}
-                </div>
-                <span className={`role-badge role-badge--${m.role}`}>{ROLE_LABEL[m.role]}</span>
-                <span className="member-row__joined muted" title={new Date(m.joinedAtUtc).toLocaleString()}>
-                  Joined {new Date(m.joinedAtUtc).toLocaleDateString()}
-                </span>
-                <MemberActions
-                  workspaceId={workspace.id}
-                  member={m}
-                  actions={memberActions({ userId: me.id, role: myRole }, m)}
-                  onMakeOwner={() => setNewOwner(m)}
-                  onRemove={() => setRemoving(m)}
-                />
-              </li>
-            ))}
-          </ul>
+          <div className="member-table__wrap">
+            <table className="member-table" aria-busy={isFetching}>
+              <thead>
+                <tr>
+                  <th scope="col">Name</th>
+                  {showEmail && (
+                    <th scope="col" className="member-table__email">
+                      Email
+                    </th>
+                  )}
+                  <th scope="col">Role</th>
+                  <th scope="col" className="member-table__joined">
+                    Joined
+                  </th>
+                  <th scope="col" className="member-table__action">
+                    Action
+                  </th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.items.map((m) => {
+                  const actions = memberActions({ userId: me.id, role: myRole }, m)
+                  const joined = new Date(m.joinedAtUtc)
+                  return (
+                    <tr key={m.userId}>
+                      <td>
+                        <span className="member-table__who">
+                          <Avatar name={m.displayName} colorKey={m.userId} size={32} online={online.has(m.userId)} />
+                          <span className="member-table__name">
+                            {m.displayName}
+                            {m.userId === me.id && <span className="muted"> (you)</span>}
+                          </span>
+                        </span>
+                      </td>
+                      {showEmail && <td className="member-table__email muted">{m.email}</td>}
+                      <td>
+                        <MemberRole workspaceId={workspace.id} member={m} actions={actions} />
+                      </td>
+                      <td className="member-table__joined muted">
+                        <time dateTime={m.joinedAtUtc} title={joined.toLocaleString()}>
+                          {joined.toLocaleDateString()}
+                        </time>
+                      </td>
+                      <td className="member-table__action">
+                        <MemberRowActions
+                          member={m}
+                          actions={actions}
+                          canManage={canManage}
+                          onMakeOwner={() => setNewOwner(m)}
+                          onRemove={() => setRemoving(m)}
+                        />
+                      </td>
+                    </tr>
+                  )
+                })}
+              </tbody>
+            </table>
+          </div>
           <div className="pager">
             <span className="muted">
               {from}–{to} of {data.total}
