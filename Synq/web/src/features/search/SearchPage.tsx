@@ -132,7 +132,6 @@ export function SearchPage() {
           id={SEARCH_INPUT_ID}
           label="Search messages"
           type="search"
-          placeholder="Search messages"
           autoFocus
           value={text}
           maxLength={SEARCH_LIMITS.queryMax}

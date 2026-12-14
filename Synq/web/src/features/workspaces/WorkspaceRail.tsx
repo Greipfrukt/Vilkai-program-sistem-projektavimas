@@ -6,6 +6,7 @@ import { MyInvitationsRailButton } from '../invitations/MyInvitations'
 import { CreateWorkspaceDialog } from './CreateWorkspaceDialog'
 import { useMyWorkspaces } from './queries'
 import './workspaces.css'
+import { Icon } from '../../components/Icon'
 
 /** Kairė juosta: mano workspace'ai (FR-008), perjungimas ir „+“ naujam sukurti. */
 export function WorkspaceRail() {
@@ -44,7 +45,7 @@ export function WorkspaceRail() {
         aria-label="Create workspace"
         onClick={() => setCreating(true)}
       >
-        +
+        <Icon name="plus" size={20} />
       </button>
       <CreateWorkspaceDialog open={creating} onClose={() => setCreating(false)} />
     </>

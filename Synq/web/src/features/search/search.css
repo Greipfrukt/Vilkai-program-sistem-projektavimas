@@ -87,7 +87,7 @@
   padding: 0 1px;
   border-radius: 3px;
   color: inherit;
-  background: #fff1b8;
+  background: var(--c-highlight);
   font-weight: 600;
 }
 

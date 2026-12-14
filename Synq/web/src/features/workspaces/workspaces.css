@@ -18,19 +18,20 @@
   position: absolute;
   left: -12px;
   width: 4px;
-  height: 0;
+  height: 32px;
   border-radius: 0 4px 4px 0;
   background: var(--c-rail-text);
   content: '';
-  transition: height 0.15s;
+  transform: scaleY(0);
+  transition: transform 0.15s ease-out;
 }
 
 .rail-item:hover::before {
-  height: 16px;
+  transform: scaleY(0.5);
 }
 
 .rail-item.active::before {
-  height: 32px;
+  transform: scaleY(1);
 }
 
 .rail-item.active .avatar {
@@ -40,7 +41,6 @@
 
 .rail-item--add {
   border: 1px dashed currentColor;
-  font-size: 22px;
   opacity: 0.75;
 }
 
@@ -178,10 +178,6 @@
   gap: 8px;
 }
 
-.rail-item--invites {
-  font-size: 20px;
-}
-
 .rail-badge {
   position: absolute;
   top: -2px;
@@ -191,7 +187,7 @@
   padding: 0 6px;
   border-radius: 999px;
   background: var(--c-danger);
-  color: #fff;
+  color: var(--c-on-accent);
   font-size: 11px;
   font-weight: 600;
   font-variant-numeric: tabular-nums;

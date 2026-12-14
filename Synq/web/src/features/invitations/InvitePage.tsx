@@ -94,7 +94,7 @@ function InvitationDetails({ token, invitation }: { token: string; invitation: I
       {header}
       {wrongEmail && (
         <Alert>
-          This invitation is for {invitation.maskedEmail}, but you are signed in as {auth.user.email}. Log out and use
+          This invitation is for {invitation.maskedEmail}, but you are signed in as {auth.user.email}. Sign out and use
           that account.
         </Alert>
       )}
@@ -108,7 +108,7 @@ function InvitationDetails({ token, invitation }: { token: string; invitation: I
           </Button>
         ) : wrongEmail ? (
           <Button block variant="secondary" onClick={() => void auth.signOut().catch(() => undefined)}>
-            Log out
+            Sign out
           </Button>
         ) : (
           <Button

@@ -6,6 +6,7 @@ import { useOnlineUsers } from '../presence/queries'
 import { unreadBadge, type Conversation } from './conversations'
 import { NewConversationDialog } from './NewConversationDialog'
 import { useConversations } from './queries'
+import { Icon } from '../../components/Icon'
 
 export function UnreadBadge({ conversation }: { conversation: Conversation | undefined }) {
   const badge = unreadBadge(conversation)
@@ -43,7 +44,7 @@ export function ConversationSidebarSection({ workspaceId }: { workspaceId: strin
           aria-label="New message"
           onClick={() => setCreating(true)}
         >
-          +
+          <Icon name="plus" />
         </button>
       </div>
       {isPending && (
@@ -61,7 +62,7 @@ export function ConversationSidebarSection({ workspaceId }: { workspaceId: strin
         >
           {c.type === 'GROUP' ? (
             <span className="nav-item__icon" aria-hidden>
-              ⋯
+              <Icon name="users" />
             </span>
           ) : (
             <span className="nav-item__icon" aria-label={otherIsOnline(c) ? 'Online' : 'Offline'}>

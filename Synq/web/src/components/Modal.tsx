@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, type FormEvent, type ReactNode } from 'react'
+import { Icon } from './Icon'
 
 type Props = {
   open: boolean
@@ -37,7 +38,7 @@ export function Modal({ open, title, onClose, children, footer, onSubmit }: Prop
           {title}
         </h2>
         <button type="button" className="icon-btn" aria-label="Close" onClick={onClose}>
-          ×
+          <Icon name="x" />
         </button>
       </div>
       <div className="modal__body">{children}</div>

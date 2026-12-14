@@ -22,6 +22,7 @@ import { rememberWorkspace } from './lastWorkspace'
 import { canManageWorkspace, forgetOtherWorkspaces, useWorkspace, type Workspace } from './queries'
 import { useAccessRevoked } from './useAccessRevoked'
 import { WorkspaceRail } from './WorkspaceRail'
+import { Icon } from '../../components/Icon'
 
 /** Kontekstas vaikiniams maršrutams: <Outlet context={workspace} />. */
 export type WorkspaceOutletContext = { workspace: Workspace }
@@ -118,7 +119,7 @@ function WorkspaceSidebar({ workspace }: { workspace: Workspace }) {
         <div className="nav-section">
           <NavLink to={base} end className="nav-item">
             <span className="nav-item__icon" aria-hidden>
-              ⌂
+              <Icon name="home" />
             </span>
             <span className="nav-item__label">Overview</span>
           </NavLink>
@@ -126,7 +127,7 @@ function WorkspaceSidebar({ workspace }: { workspace: Workspace }) {
           <NotificationsNavItem workspaceId={workspace.id} />
           <NavLink to={`${base}/members`} className="nav-item">
             <span className="nav-item__icon" aria-hidden>
-              @
+              <Icon name="users" />
             </span>
             <span className="nav-item__label">Members</span>
             <span className="muted">{workspace.memberCount}</span>
@@ -134,7 +135,7 @@ function WorkspaceSidebar({ workspace }: { workspace: Workspace }) {
           {canManageWorkspace(workspace.myRole) && (
             <NavLink to={`${base}/invitations`} className="nav-item">
               <span className="nav-item__icon" aria-hidden>
-                +
+                <Icon name="userPlus" />
               </span>
               <span className="nav-item__label">Invite people</span>
             </NavLink>

@@ -39,7 +39,7 @@ export function UserMenu() {
           Edit name
         </Button>
         <Button variant="ghost" size="sm" onClick={onSignOut} loading={signingOut}>
-          Log out
+          Sign out
         </Button>
       </div>
       {/* key: atidarant iš naujo laukas prasideda nuo dabartinio vardo */}

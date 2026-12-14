@@ -136,9 +136,22 @@
 }
 
 .nav-item__icon {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
   width: 16px;
+  height: 16px;
   color: var(--c-text-muted);
-  text-align: center;
+}
+
+.nav-item.active .nav-item__icon {
+  color: currentColor;
+}
+
+.main__title .icon {
+  margin-right: 8px;
+  color: var(--c-text-muted);
+  vertical-align: -2px;
 }
 
 .nav-item__label {
@@ -219,7 +232,7 @@
   padding: 0 6px;
   border-radius: 9px;
   background: var(--c-text-muted);
-  color: #fff;
+  color: var(--c-on-accent);
   font-size: 11px;
   font-weight: 600;
   line-height: 18px;
@@ -234,7 +247,7 @@
   display: inline-block;
   width: 8px;
   height: 8px;
-  border: 1.5px solid #9aa1ad;
+  border: 1.5px solid var(--c-offline);
   border-radius: 50%;
 }
 
@@ -251,7 +264,7 @@
   padding: 8px 16px;
   border-radius: var(--radius);
   background: var(--c-accent);
-  color: #fff;
+  color: var(--c-on-accent);
   font-weight: 500;
   text-decoration: none;
   transform: translateY(-200%);

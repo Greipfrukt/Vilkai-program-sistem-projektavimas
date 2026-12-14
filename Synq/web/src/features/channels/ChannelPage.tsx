@@ -13,6 +13,7 @@ import { ChannelSettingsDialog } from './ChannelSettingsDialog'
 import { ParticipantsPanel } from './ParticipantsPanel'
 import { useChannel, useJoinChannel } from './queries'
 import './channels.css'
+import { Icon } from '../../components/Icon'
 
 /**
  * /w/:workspaceId/c/:channelId – kanalo rėmas.
@@ -54,7 +55,7 @@ export function ChannelPage() {
     <Page
       title={
         <>
-          {channel.visibility === 'PRIVATE' ? '🔒 ' : '# '}
+          <Icon name={channel.visibility === 'PRIVATE' ? 'lock' : 'hash'} />
           {channel.name}{' '}
           <span className="channel-header__meta">
             · {channel.participantCount} {channel.participantCount === 1 ? 'participant' : 'participants'}

@@ -6,6 +6,7 @@ import { useConversations } from '../conversation/queries'
 import { canManageWorkspace, type Workspace } from '../workspaces/queries'
 import { CreateChannelDialog } from './CreateChannelDialog'
 import { useJoinedChannels } from './queries'
+import { Icon } from '../../components/Icon'
 
 /** Šoninio meniu skyrius „Channels“: kanalai, kuriuose dalyvauju, katalogas ir kūrimas. */
 export function ChannelSidebarSection({ workspace }: { workspace: Workspace }) {
@@ -28,7 +29,7 @@ export function ChannelSidebarSection({ workspace }: { workspace: Workspace }) {
             aria-label="Create channel"
             onClick={() => setCreating(true)}
           >
-            +
+            <Icon name="plus" />
           </button>
         )}
       </div>
@@ -49,7 +50,7 @@ export function ChannelSidebarSection({ workspace }: { workspace: Workspace }) {
             className={`nav-item${conversation && conversation.unreadCount > 0 ? ' nav-item--unread' : ''}`}
           >
             <span className="nav-item__icon" aria-label={c.visibility === 'PRIVATE' ? 'Private' : 'Public'}>
-              {c.visibility === 'PRIVATE' ? '🔒' : '#'}
+              <Icon name={c.visibility === 'PRIVATE' ? 'lock' : 'hash'} />
             </span>
             <span className="nav-item__label">{c.name}</span>
             <UnreadBadge conversation={conversation} />
@@ -59,7 +60,7 @@ export function ChannelSidebarSection({ workspace }: { workspace: Workspace }) {
 
       <NavLink to={`${base}/channels`} end className="nav-item">
         <span className="nav-item__icon" aria-hidden>
-          ⌕
+          <Icon name="compass" />
         </span>
         <span className="nav-item__label">Browse channels</span>
       </NavLink>

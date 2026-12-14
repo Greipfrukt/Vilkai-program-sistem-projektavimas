@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { NavLink, useNavigate } from 'react-router-dom'
 import { isSearchShortcut, SEARCH_INPUT_ID } from './shortcut'
 import './search.css'
+import { Icon } from '../../components/Icon'
 
 export function SearchNavItem({ workspaceId }: { workspaceId: string }) {
   const navigate = useNavigate()
@@ -28,7 +29,7 @@ export function SearchNavItem({ workspaceId }: { workspaceId: string }) {
   return (
     <NavLink to={path} className="nav-item" aria-keyshortcuts="Control+K Meta+K /" title="Search (Ctrl+K)">
       <span className="nav-item__icon" aria-hidden>
-        ⌕
+        <Icon name="search" />
       </span>
       <span className="nav-item__label">Search</span>
       <kbd className="nav-item__kbd" aria-hidden>

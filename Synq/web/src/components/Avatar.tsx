@@ -38,7 +38,7 @@ export function Avatar({ name, colorKey, size = 32, online, square = false }: Pr
     >
       {initials(name)}
       {online !== undefined && (
-        <span className="avatar__dot" style={{ background: online ? 'var(--c-online)' : '#9aa1ad' }} />
+        <span className="avatar__dot" style={{ background: online ? 'var(--c-online)' : 'var(--c-offline)' }} />
       )}
     </span>
   )
