@@ -13,7 +13,7 @@ cp .env.example .env        # set SECRET_KEY, JWT_SECRET, POSTGRES_PASSWORD
 docker compose up --build
 ```
 
-Open http://localhost:8080. Nginx serves the frontend and proxies `/api/v1` and the WebSocket `/api/v1/ws` to the backend, so everything runs on one origin.
+Open http://localhost:8080. `GET /api/v1/health` returns `{"status": "ok", "database": "ok"}` (503 if the database is down) and is used by the container health check. Nginx serves the frontend and proxies `/api/v1` and the WebSocket `/api/v1/ws` to the backend, so everything runs on one origin.
 
 With `EMAIL_BACKEND=console` verification emails are printed in the backend log. To send real mail through Gmail, set `EMAIL_BACKEND=smtp`, `SMTP_USER=beamteamspace@gmail.com` and `SMTP_PASSWORD=<Gmail app password>` in `.env`. Never commit `.env`.
 
@@ -126,6 +126,7 @@ Local development does not read `.env`. The backend uses environment variables w
 | `DEBUG` | `true` (the Django admin is at `/admin` only when this is on) |
 | `REDIS_URL` | empty, which uses an in-process event broker (fine for one process) |
 | `EMAIL_BACKEND` | `console`, so verification emails are printed in the backend terminal |
+| `CORS_ORIGINS` | empty: CORS is off, because nginx and the Vite proxy serve the client and the API from one origin. Set a comma-separated list (e.g. `https://app.example.com`) only when the client runs on another origin of the same site; the refresh cookie is `SameSite=Strict`, so a different site cannot refresh sessions |
 
 To change one, export it before running the backend, for example `export POSTGRES_PORT=5433`.
 
@@ -178,7 +179,7 @@ cd backend
 python manage.py seed_demo
 ```
 
-Creates four verified accounts (`pijus`, `rokas`, `augis`, `arturas` at `@demo.teamspace.test`, password `demo-password`) and the team "Vilkai (demo)" with public and private channels, messages, a pin, reactions and tasks in every status. Running it again changes nothing. Use it only on development databases.
+Creates demo accounts at `@example.com`, a populated "BEAM Studio" team and a "Thesis Group" team. The demo password is defined by `DEMO_PASSWORD` in the command. Use `--owner TAG`, `--team NAME` or `--include TAG` to customize the seed. It refuses to create a team already owned by that account; use only on development databases.
 
 ## Backend layout
 
