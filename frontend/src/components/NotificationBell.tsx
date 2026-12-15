@@ -1,10 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { api, unwrap, type NotificationItem } from "../api/client";
 import { useMe } from "../hooks/auth";
 import { keys, useNotifications } from "../hooks/queries";
 import { badge, formatDateTime, STATUS_LABELS } from "../lib/format";
+
+const PANEL_WIDTH = 320;
 
 function describe(item: NotificationItem): string {
   const actor = item.actor?.displayName ?? "System";
@@ -25,6 +28,9 @@ function describe(item: NotificationItem): string {
 export default function NotificationBell({ teamId }: { teamId: number }) {
   const me = useMe();
   const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState({ top: 0, left: 0 });
+  const trigger = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const { data } = useNotifications(teamId);
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -42,15 +48,43 @@ export default function NotificationBell({ teamId }: { teamId: number }) {
     else navigate(`/teams/${teamId}/channels/${item.channelId}?around=${item.messageId}`);
   };
 
+  const toggle = () => {
+    const rect = trigger.current?.getBoundingClientRect();
+    // The sidebar scrolls, which clips anything inside it, so the panel is rendered at the page root.
+    if (rect) setPosition({ top: rect.bottom + 8, left: Math.max(8, Math.min(rect.left, window.innerWidth - PANEL_WIDTH - 8)) });
+    setOpen(!open);
+  };
+
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!panel.current?.contains(target) && !trigger.current?.contains(target)) close();
+    };
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && close();
+    const onScroll = (event: Event) => !panel.current?.contains(event.target as Node) && close();
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("scroll", onScroll, true);
+    document.addEventListener("keydown", onKey);
+    window.addEventListener("resize", close);
+    return () => {
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("scroll", onScroll, true);
+      document.removeEventListener("keydown", onKey);
+      window.removeEventListener("resize", close);
+    };
+  }, [open]);
+
   const unread = data?.unreadCount ?? 0;
   return (
     <div className="relative">
-      <button className="relative rounded p-1 hover:bg-slate-700" onClick={() => setOpen(!open)} aria-label="Notifications">
+      <button className="relative rounded p-1 hover:bg-slate-700" ref={trigger} onClick={toggle} aria-label="Notifications" aria-expanded={open}>
         🔔
         {unread > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-red-500 px-1 text-xs text-white">{badge(unread, 9)}</span>}
       </button>
-      {open && (
-        <div className="absolute left-0 z-30 mt-2 w-80 rounded-lg border border-slate-200 bg-white text-slate-800 shadow-xl">
+      {open && createPortal(
+        <div ref={panel} style={{ top: position.top, left: position.left, width: PANEL_WIDTH }} className="fixed z-50 rounded-lg border border-slate-200 bg-white text-slate-800 shadow-xl">
           <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2">
             <span className="font-semibold">Notifications</span>
             <button className="text-xs text-indigo-600 hover:underline" onClick={() => readAll.mutate()}>
@@ -69,7 +103,8 @@ export default function NotificationBell({ teamId }: { teamId: number }) {
               </li>
             ))}
           </ul>
-        </div>
+        </div>,
+        document.body,
       )}
     </div>
   );

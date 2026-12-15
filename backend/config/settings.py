@@ -75,4 +75,7 @@ TEAMSPACE = {
     "SMTP_PASSWORD": os.environ.get("SMTP_PASSWORD", ""),
     "EMAIL_FROM": os.environ.get("EMAIL_FROM", "TeamSpace <beamteamspace@gmail.com>"),
     "COOKIE_SECURE": os.environ.get("COOKIE_SECURE", "false").lower() == "true",
+    # Origins allowed to call the API from a browser on another origin. Empty by default: nginx (Docker) and
+    # the Vite proxy (local development) serve the client and the API from one origin.
+    "CORS_ORIGINS": [o.strip().rstrip("/") for o in os.environ.get("CORS_ORIGINS", "").split(",") if o.strip()],
 }
