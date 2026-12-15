@@ -14,10 +14,11 @@ from asgiref.sync import sync_to_async  # noqa: E402
 from django.conf import settings  # noqa: E402
 from django.core.wsgi import get_wsgi_application  # noqa: E402
 from fastapi import FastAPI  # noqa: E402
+from fastapi.middleware.cors import CORSMiddleware  # noqa: E402
 
 from .api.errors import install_error_handlers  # noqa: E402
 from .api.log_redaction import install_token_redaction  # noqa: E402
-from .api.routers import auth, channels, social, tasks, teams  # noqa: E402
+from .api.routers import auth, channels, health, social, tasks, teams  # noqa: E402
 from .api.websocket import api as websocket_api  # noqa: E402
 from .container import Container  # noqa: E402
 
@@ -52,7 +53,14 @@ def create_app(container: Container | None = None, *, background_jobs: bool = Tr
                   docs_url="/api/v1/docs")
     app.state.container = container
     install_error_handlers(app)
-    for module in (auth, teams, tasks, channels, social):
+    origins = settings.TEAMSPACE["CORS_ORIGINS"]
+    if origins:
+        # Only needed when the web client is served from another origin than the API; with nginx (Docker)
+        # and the Vite proxy (local development) everything is same-origin.
+        app.add_middleware(CORSMiddleware, allow_origins=origins, allow_credentials=True,
+                           allow_methods=["GET", "POST", "PATCH", "PUT", "DELETE"],
+                           allow_headers=["Authorization", "Content-Type"], expose_headers=["Retry-After"], max_age=600)
+    for module in (auth, health, teams, tasks, channels, social):
         app.include_router(module.api, prefix="/api/v1")
     app.include_router(websocket_api)
     if settings.DEBUG:

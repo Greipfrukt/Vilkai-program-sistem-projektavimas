@@ -26,6 +26,9 @@ function describe(item: NotificationItem): string {
 export default function NotificationBell({ teamId }: { teamId: number }) {
   const me = useMe();
   const [open, setOpen] = useState(false);
+  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
+  const panel = useRef<HTMLDivElement>(null);
   const { data } = useNotifications(teamId);
   const client = useQueryClient();
   const navigate = useNavigate();
@@ -45,9 +48,6 @@ export default function NotificationBell({ teamId }: { teamId: number }) {
 
   // The panel is wider than the sidebar that holds the bell and the sidebar scrolls, so it is rendered in a
   // portal with fixed positioning next to the bell instead of inside the sidebar, where it would be clipped.
-  const button = useRef<HTMLButtonElement>(null);
-  const panel = useRef<HTMLDivElement>(null);
-  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
   useLayoutEffect(() => {
     if (!open) return;
     const place = () => {
