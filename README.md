@@ -172,7 +172,7 @@ cd backend
 python manage.py seed_demo
 ```
 
-Creates four verified accounts (`pijus`, `rokas`, `augis`, `arturas` at `@demo.teamspace.test`, password `demo-password`) and the team "Vilkai (demo)" with public and private channels, messages, a pin, reactions and tasks in every status. Running it again changes nothing. Use it only on development databases.
+Creates eight verified accounts (`aiste`, `tomas`, `greta`, `lukas`, `ieva`, `mantas`, `rokas`, `simona` at `@example.com`, password `Demo-pass-2026`) and two populated teams, "BEAM Studio" and "Thesis Group". Use `--owner TAG`, `--team NAME` or `--include TAG` to customize the demo. Team names must be unique for their owner. Use it only on development databases.
 
 ## Backend layout
 

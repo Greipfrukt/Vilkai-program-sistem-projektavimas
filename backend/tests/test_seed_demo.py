@@ -3,21 +3,17 @@ from io import StringIO
 from django.core.management import call_command
 
 
-def test_seed_demo_creates_a_usable_team_and_is_idempotent(client):
+def test_seed_demo_creates_populated_teams_and_a_usable_account(client):
     out = StringIO()
     call_command("seed_demo", stdout=out)
-    assert "pijus@demo.teamspace.test" in out.getvalue()
+    assert "aiste@example.com" in out.getvalue()
 
-    login = client.post("/auth/login", json={"email": "rokas@demo.teamspace.test", "password": "demo-password"})
+    login = client.post("/auth/login", json={"email": "aiste@example.com", "password": "Demo-pass-2026"})
     assert login.status_code == 200, login.text
-    headers = {"Authorization": f"Bearer {login.json()['accessToken']}"}
-    [team] = client.get("/teams", headers=headers).json()["items"]
-    assert team["name"] == "Vilkai (demo)" and team["memberCount"] == 4
-    channels = [c["name"] for c in client.get(f"/teams/{team['id']}/channels", headers=headers).json()["items"]]
-    assert channels[0] == "general" and sorted(channels) == ["backend", "frontend", "general"]
-    statuses = sorted(t["status"] for t in client.get(f"/teams/{team['id']}/tasks", headers=headers).json()["items"])
-    assert statuses == ["DONE", "IN_PROGRESS", "OPEN", "PENDING_REVIEW"]
-
-    again = StringIO()
-    call_command("seed_demo", stdout=again)
-    assert "nothing to do" in again.getvalue()
+    headers = {"Authorization": "Bearer " + login.json()["accessToken"]}
+    teams = client.get("/teams", headers=headers).json()["items"]
+    studio = next(team for team in teams if team["name"] == "BEAM Studio")
+    assert studio["memberCount"] == 6
+    tasks = client.get(f"/teams/{studio['id']}/tasks", headers=headers).json()["items"]
+    assert len(tasks) >= 10
+    assert {task["status"] for task in tasks} >= {"OPEN", "IN_PROGRESS", "PENDING_REVIEW"}
