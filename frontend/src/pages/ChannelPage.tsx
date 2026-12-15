@@ -42,6 +42,7 @@ function Composer({ channelId, replyTo, onCancelReply }: { channelId: number; re
   const [error, setError] = useState<string | null>(null);
   const lastTyping = useRef(0);
   const pending = useRef<{ key: string; clientMessageId: string } | null>(null);
+  const failedReply = useRef<{ content: string; parentId: number } | null>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const mentionQuery = /(?:^|\s)@([A-Za-z0-9_.]{3,32})$/.exec(text)?.[1] ?? "";
   const { data: suggestions } = useQuery({
@@ -74,15 +75,10 @@ function Composer({ channelId, replyTo, onCancelReply }: { channelId: number; re
     input.current?.focus();
   };
 
-  const send = async (attempt = 0): Promise<void> => {
-    const content = text.trim();
-    if (!content) return;
-    const key = JSON.stringify([channelId, replyTo?.id ?? null, content]);
-    if (pending.current?.key !== key) pending.current = { key, clientMessageId: crypto.randomUUID() };
-    const { clientMessageId } = pending.current;
+  const deliver = async (content: string, parentId: number | null, clientMessageId: string, attempt = 0): Promise<void> => {
     try {
       const message = await unwrap(
-        api.POST("/channels/{channelId}/messages", { params: { path: { channelId } }, body: { content, clientMessageId, parentId: replyTo?.id ?? null } }),
+        api.POST("/channels/{channelId}/messages", { params: { path: { channelId } }, body: { content, clientMessageId, parentId } }),
       );
       client.setQueriesData<MessagePages>({ queryKey: ["messages", channelId] }, (data) => {
         if (!data || data.pages.some((p) => p.items.some((m) => m.id === message.id))) return data;
@@ -90,25 +86,44 @@ function Composer({ channelId, replyTo, onCancelReply }: { channelId: number; re
         if (last.nextCursor) return data;
         return { ...data, pages: [...data.pages.slice(0, -1), { ...last, items: [...last.items, message] }] };
       });
-      pending.current = null;
-      setText("");
+      if (pending.current?.clientMessageId === clientMessageId) pending.current = null;
       setError(null);
-      lastTyping.current = 0;
-      onCancelReply();
     } catch (err) {
       if (err instanceof ApiError && err.status === 429 && attempt < 3) {
         setError("Sending too fast, retrying…");
         await new Promise((resolve) => setTimeout(resolve, (err.retryAfter ?? 2) * 1000));
-        return send(attempt + 1);
+        return deliver(content, parentId, clientMessageId, attempt + 1);
       }
-      setError(errorMessage(err));
+      // Give the text back so nothing is lost; sending it again reuses the same clientMessageId, so a
+      // request that did reach the server is not duplicated (spec 2.6).
+      setText((current) => (current.trim() ? current : content));
+      failedReply.current = parentId ? { content, parentId } : null;
+      setError(`${errorMessage(err)} Your message was not sent; press Enter to try again.`);
     }
+  };
+
+  const send = (): void => {
+    const content = text.trim();
+    if (!content) return;
+    const retried = failedReply.current?.content === content ? failedReply.current.parentId : null;
+    const parentId = replyTo?.id ?? retried;
+    failedReply.current = null;
+    const key = JSON.stringify([channelId, parentId, content]);
+    if (pending.current?.key !== key) pending.current = { key, clientMessageId: crypto.randomUUID() };
+    const { clientMessageId } = pending.current;
+    // Clear at once: the user may keep typing the next message while this one is on its way.
+    setText("");
+    setError(null);
+    if (lastTyping.current) realtime.send("typing.stop", { channelId });
+    lastTyping.current = 0;
+    onCancelReply();
+    void deliver(content, parentId, clientMessageId);
   };
 
   const keyDown = (event: KeyboardEvent<HTMLTextAreaElement>) => {
     if (event.key === "Enter" && !event.shiftKey) {
       event.preventDefault();
-      void send();
+      send();
     }
   };
 
@@ -152,7 +167,7 @@ function Composer({ channelId, replyTo, onCancelReply }: { channelId: number; re
           onChange={(e) => change(e.target.value)}
           onKeyDown={keyDown}
         />
-        <button className="btn-primary" onClick={() => void send()} disabled={!text.trim()}>
+        <button className="btn-primary" onClick={send} disabled={!text.trim()}>
           Send
         </button>
       </div>

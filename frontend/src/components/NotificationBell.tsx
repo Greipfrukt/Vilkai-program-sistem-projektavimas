@@ -1,13 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import { api, unwrap, type NotificationItem } from "../api/client";
 import { useMe } from "../hooks/auth";
 import { keys, useNotifications } from "../hooks/queries";
 import { badge, formatDateTime, STATUS_LABELS } from "../lib/format";
-
-const PANEL_WIDTH = 320;
 
 function describe(item: NotificationItem): string {
   const actor = item.actor?.displayName ?? "System";
@@ -28,8 +26,8 @@ function describe(item: NotificationItem): string {
 export default function NotificationBell({ teamId }: { teamId: number }) {
   const me = useMe();
   const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState({ top: 0, left: 0 });
-  const trigger = useRef<HTMLButtonElement>(null);
+  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const { data } = useNotifications(teamId);
   const client = useQueryClient();
@@ -48,43 +46,54 @@ export default function NotificationBell({ teamId }: { teamId: number }) {
     else navigate(`/teams/${teamId}/channels/${item.channelId}?around=${item.messageId}`);
   };
 
-  const toggle = () => {
-    const rect = trigger.current?.getBoundingClientRect();
-    // The sidebar scrolls, which clips anything inside it, so the panel is rendered at the page root.
-    if (rect) setPosition({ top: rect.bottom + 8, left: Math.max(8, Math.min(rect.left, window.innerWidth - PANEL_WIDTH - 8)) });
-    setOpen(!open);
-  };
-
+  // The panel is wider than the sidebar that holds the bell and the sidebar scrolls, so it is rendered in a
+  // portal with fixed positioning next to the bell instead of inside the sidebar, where it would be clipped.
+  useLayoutEffect(() => {
+    if (!open) return;
+    const place = () => {
+      const rect = button.current?.getBoundingClientRect();
+      if (!rect) return;
+      const width = Math.min(320, window.innerWidth - 16);
+      setPosition({ top: rect.bottom + 8, left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) });
+    };
+    place();
+    window.addEventListener("resize", place);
+    window.addEventListener("scroll", place, true);
+    return () => {
+      window.removeEventListener("resize", place);
+      window.removeEventListener("scroll", place, true);
+    };
+  }, [open]);
   useEffect(() => {
     if (!open) return;
-    const close = () => setOpen(false);
-    const onPointer = (event: PointerEvent) => {
-      const target = event.target as Node;
-      if (!panel.current?.contains(target) && !trigger.current?.contains(target)) close();
+    const close = (event: MouseEvent | KeyboardEvent) => {
+      if (event instanceof KeyboardEvent ? event.key === "Escape" : !panel.current?.contains(event.target as Node) && !button.current?.contains(event.target as Node)) {
+        setOpen(false);
+      }
     };
-    const onKey = (event: KeyboardEvent) => event.key === "Escape" && close();
-    const onScroll = (event: Event) => !panel.current?.contains(event.target as Node) && close();
-    document.addEventListener("pointerdown", onPointer);
-    document.addEventListener("scroll", onScroll, true);
-    document.addEventListener("keydown", onKey);
-    window.addEventListener("resize", close);
+    document.addEventListener("mousedown", close);
+    document.addEventListener("keydown", close);
     return () => {
-      document.removeEventListener("pointerdown", onPointer);
-      document.removeEventListener("scroll", onScroll, true);
-      document.removeEventListener("keydown", onKey);
-      window.removeEventListener("resize", close);
+      document.removeEventListener("mousedown", close);
+      document.removeEventListener("keydown", close);
     };
   }, [open]);
 
   const unread = data?.unreadCount ?? 0;
   return (
     <div className="relative">
-      <button className="relative rounded p-1 hover:bg-slate-700" ref={trigger} onClick={toggle} aria-label="Notifications" aria-expanded={open}>
+      <button ref={button} className="relative rounded p-1 hover:bg-slate-700" onClick={() => setOpen(!open)} aria-label="Notifications" aria-expanded={open}>
         🔔
         {unread > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-red-500 px-1 text-xs text-white">{badge(unread, 9)}</span>}
       </button>
-      {open && createPortal(
-        <div ref={panel} style={{ top: position.top, left: position.left, width: PANEL_WIDTH }} className="fixed z-50 rounded-lg border border-slate-200 bg-white text-slate-800 shadow-xl">
+      {open && position && createPortal(
+        <div
+          ref={panel}
+          role="dialog"
+          aria-label="Notifications"
+          className="fixed z-50 w-80 max-w-[calc(100vw-1rem)] rounded-lg border border-slate-200 bg-white text-slate-800 shadow-xl"
+          style={{ top: position.top, left: position.left }}
+        >
           <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2">
             <span className="font-semibold">Notifications</span>
             <button className="text-xs text-indigo-600 hover:underline" onClick={() => readAll.mutate()}>
