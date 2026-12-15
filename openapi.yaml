@@ -46,8 +46,37 @@ tags:
     description: Which team members are online right now.
   - name: Replies, reactions, pins, notifications, search
     description: Replies, emoji reactions, pinned messages, mention suggestions, notifications, unread counts and read position, message search.
+  - name: Health
+    description: Service health for load balancers, containers and CI.
 
 paths:
+  /health:
+    get:
+      tags: [Health]
+      summary: Check that the service and its database are up
+      description: Public. Not rate limited. Returns 503 when the database cannot be reached.
+      security: []
+      responses:
+        "200":
+          description: Service is healthy
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, database]
+                properties:
+                  status: { type: string, enum: [ok] }
+                  database: { type: string, enum: [ok] }
+        "503":
+          description: The database cannot be reached
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [status, database]
+                properties:
+                  status: { type: string, enum: [error] }
+                  database: { type: string, enum: [error] }
   # ---------------------------------------------------------------- Auth and users (Pijus)
   /auth/register:
     post:
