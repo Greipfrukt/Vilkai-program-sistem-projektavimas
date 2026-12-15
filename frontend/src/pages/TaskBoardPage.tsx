@@ -189,6 +189,14 @@ function TaskDialog({ task, members, onClose }: { task: Task; members: Member[];
   );
 }
 
+type Filter = "all" | "mine" | "open";
+
+const FILTERS: Record<Filter, { label: string; hint: string; keep: (me: number) => (task: Task) => boolean }> = {
+  all: { label: "All", hint: "Every task of the team", keep: () => () => true },
+  mine: { label: "Assigned to me", hint: "Tasks assigned to you", keep: (me) => (task) => task.assignee?.id === me },
+  open: { label: "Open", hint: "Open tasks nobody has taken yet", keep: () => (task) => task.status === "OPEN" && !task.assignee },
+};
+
 export default function TaskBoardPage() {
   const { team, isManager } = useTeamContext();
   const me = useMe();
@@ -197,18 +205,28 @@ export default function TaskBoardPage() {
   const { data: members = [] } = useMembers(teamId);
   const [params, setParams] = useSearchParams();
   const [creating, setCreating] = useState(false);
-  const [mineOnly, setMineOnly] = useState(false);
+  const [filter, setFilter] = useState<Filter>("all");
   const openId = Number(params.get("task")) || null;
   const open = tasks.find((t) => t.id === openId);
-  const visible = mineOnly ? tasks.filter((t) => t.assignee?.id === me.id) : tasks;
+  const visible = tasks.filter(FILTERS[filter].keep(me.id!));
 
   return (
-    <div className="flex h-full flex-col p-4">
-      <div className="mb-3 flex items-center gap-3">
+    <div className="flex h-full flex-col overflow-y-auto p-3 sm:p-4 lg:overflow-hidden">
+      <div className="mb-3 flex flex-wrap items-center gap-2 sm:gap-3">
         <h1 className="text-xl font-semibold">Task board</h1>
-        <label className="flex items-center gap-1 text-sm">
-          <input type="checkbox" checked={mineOnly} onChange={(e) => setMineOnly(e.target.checked)} /> Only my tasks
-        </label>
+        <div className="flex gap-1" role="group" aria-label="Filter tasks">
+          {(Object.keys(FILTERS) as Filter[]).map((key) => (
+            <button
+              key={key}
+              className={`rounded-full border px-3 py-0.5 text-sm ${filter === key ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white hover:bg-slate-50"}`}
+              aria-pressed={filter === key}
+              title={FILTERS[key].hint}
+              onClick={() => setFilter(key)}
+            >
+              {FILTERS[key].label}
+            </button>
+          ))}
+        </div>
         {isManager && (
           <button className="btn-primary ml-auto" onClick={() => setCreating(true)}>
             New task
@@ -216,9 +234,9 @@ export default function TaskBoardPage() {
         )}
       </div>
       {isLoading && <p className="text-slate-500">Loading…</p>}
-      <div className="grid min-h-0 flex-1 grid-cols-4 gap-3">
+      <div className="grid gap-3 sm:grid-cols-2 lg:min-h-0 lg:flex-1 lg:grid-cols-4">
         {COLUMNS.map((column) => (
-          <section key={column} className="flex min-h-0 flex-col rounded-lg bg-slate-100 p-2">
+          <section key={column} className="flex flex-col rounded-lg bg-slate-100 p-2 lg:min-h-0">
             <h2 className="mb-2 text-sm font-semibold text-slate-600">
               {STATUS_LABELS[column]} ({visible.filter((t) => t.status === column).length})
             </h2>

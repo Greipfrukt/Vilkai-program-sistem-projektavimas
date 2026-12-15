@@ -130,6 +130,13 @@ Local development does not read `.env`. The backend uses environment variables w
 
 To change one, export it before running the backend, for example `export POSTGRES_PORT=5433`.
 
+The web client reads two optional settings:
+
+| Variable | Default | Used for |
+| --- | --- | --- |
+| `VITE_API_BASE_URL` (build time) | `/api/v1` on the same origin | Point the client at an API on another origin, e.g. `https://api.example.com/api/v1`. The WebSocket URL is derived from it. That origin must list the client's origin in the backend's `CORS_ORIGINS`. In Docker pass it as a build argument: `docker compose build --build-arg VITE_API_BASE_URL=...` |
+| `BACKEND_URL` (dev server) | `http://localhost:8000` | Where the Vite proxy forwards `/api` during `npm run dev` |
+
 ### Troubleshooting
 
 - `connection to server at "127.0.0.1", port 5432 failed: Connection refused`: the database is not running. Run `docker start teamspace-pg`.

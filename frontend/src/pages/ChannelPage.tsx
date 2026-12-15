@@ -3,7 +3,7 @@ import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react"
 import { useSearchParams } from "react-router-dom";
 import { ApiError, api, errorMessage, unwrap, type Message, type UserRef } from "../api/client";
 import MessageItem from "../components/MessageItem";
-import { Modal } from "../components/ui";
+import { errorKind, ErrorPage, Modal } from "../components/ui";
 import { useMe } from "../hooks/auth";
 import { keys, useChannels, useMessages, usePins, useUnread, type MessagePages } from "../hooks/queries";
 import { useNumberParam, useTeamContext } from "../hooks/team";
@@ -286,7 +286,11 @@ export default function ChannelPage() {
     client.invalidateQueries({ queryKey: keys.channels(teamId) });
   };
 
-  if (messages.error) return <p className="p-6 text-red-600">{errorMessage(messages.error)}</p>;
+  if (messages.error) {
+    return errorKind(messages.error) === "no-access"
+      ? <ErrorPage kind="no-access" title="Channel not found" />
+      : <ErrorPage kind="server" onRetry={() => void messages.refetch()} />;
+  }
   const latestPin = pins?.items?.[0];
 
   return (

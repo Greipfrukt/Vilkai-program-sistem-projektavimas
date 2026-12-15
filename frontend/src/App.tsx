@@ -10,6 +10,7 @@ import TeamLayout, { TeamHome } from "./pages/TeamLayout";
 import TeamSettingsPage from "./pages/TeamSettingsPage";
 import TeamsPage from "./pages/TeamsPage";
 import AppShell from "./components/AppShell";
+import { ErrorPage } from "./components/ui";
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, ready } = useAuth();
@@ -41,9 +42,10 @@ export default function App() {
           <Route path="channels/:channelId" element={<ChannelPage />} />
           <Route path="tasks" element={<TaskBoardPage />} />
           <Route path="settings" element={<TeamSettingsPage />} />
+          <Route path="*" element={<ErrorPage kind="not-found" />} />
         </Route>
+        <Route path="*" element={<ErrorPage kind="not-found" />} />
       </Route>
-      <Route path="*" element={<Navigate to="/" replace />} />
     </Routes>
   );
 }

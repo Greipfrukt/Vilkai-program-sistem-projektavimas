@@ -41,13 +41,13 @@ function MembersSection({ members, action }: { members: Member[]; action: Return
       <h2 className="mb-3 font-semibold">Members ({members.length})</h2>
       <ul className="divide-y divide-slate-100">
         {members.map((m) => (
-          <li key={m.id} className="flex items-center gap-2 py-2 text-sm">
+          <li key={m.id} className="flex flex-wrap items-center gap-x-2 gap-y-1 py-2 text-sm">
             <span className="font-medium">{m.displayName}</span>
             <span className="text-slate-400">@{m.tag}</span>
             <RoleBadge role={m.role ?? "MEMBER"} />
             <span className="text-xs text-slate-400">joined {formatDateTime(m.joinedAt!, me)}</span>
             {isOwner && m.role !== "OWNER" && (
-              <span className="ml-auto flex gap-1">
+              <span className="ml-auto flex flex-wrap gap-1">
                 <button
                   className="btn-secondary"
                   onClick={() =>
@@ -106,10 +106,10 @@ function InvitesSection({ action }: { action: ReturnType<typeof useAction> }) {
       {invites.length === 0 && <p className="text-sm text-slate-500">No active invites. Codes are valid for 7 days.</p>}
       <ul className="divide-y divide-slate-100">
         {invites.map((invite) => (
-          <li key={invite.id} className="flex items-center gap-3 py-2 text-sm">
+          <li key={invite.id} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2 text-sm">
             <code className="rounded bg-slate-100 px-2 py-1 font-mono text-base tracking-widest">{invite.code}</code>
             <span className="text-xs text-slate-500">expires {formatDateTime(invite.expiresAt!, me)}</span>
-            <button className="btn-ghost ml-auto" onClick={() => navigator.clipboard.writeText(invite.code!)}>
+            <button className="btn-ghost ml-auto" onClick={() => void navigator.clipboard?.writeText(invite.code!)}>
               Copy
             </button>
             <button

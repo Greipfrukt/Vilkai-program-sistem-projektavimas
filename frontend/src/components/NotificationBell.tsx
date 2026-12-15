@@ -7,6 +7,8 @@ import { useMe } from "../hooks/auth";
 import { keys, useNotifications } from "../hooks/queries";
 import { badge, formatDateTime, STATUS_LABELS } from "../lib/format";
 
+const PANEL_WIDTH = 320;
+
 function describe(item: NotificationItem): string {
   const actor = item.actor?.displayName ?? "System";
   switch (item.type) {
@@ -26,7 +28,7 @@ function describe(item: NotificationItem): string {
 export default function NotificationBell({ teamId }: { teamId: number }) {
   const me = useMe();
   const [open, setOpen] = useState(false);
-  const [position, setPosition] = useState<{ top: number; left: number } | null>(null);
+  const [position, setPosition] = useState({ top: 0, left: 0 });
   const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const { data } = useNotifications(teamId);
@@ -46,14 +48,14 @@ export default function NotificationBell({ teamId }: { teamId: number }) {
     else navigate(`/teams/${teamId}/channels/${item.channelId}?around=${item.messageId}`);
   };
 
-  // The panel is wider than the sidebar that holds the bell and the sidebar scrolls, so it is rendered in a
-  // portal with fixed positioning next to the bell instead of inside the sidebar, where it would be clipped.
+  const toggle = () => setOpen(!open);
+
   useLayoutEffect(() => {
     if (!open) return;
     const place = () => {
       const rect = button.current?.getBoundingClientRect();
       if (!rect) return;
-      const width = Math.min(320, window.innerWidth - 16);
+      const width = Math.min(PANEL_WIDTH, window.innerWidth - 16);
       setPosition({ top: rect.bottom + 8, left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) });
     };
     place();
@@ -66,33 +68,34 @@ export default function NotificationBell({ teamId }: { teamId: number }) {
   }, [open]);
   useEffect(() => {
     if (!open) return;
-    const close = (event: MouseEvent | KeyboardEvent) => {
-      if (event instanceof KeyboardEvent ? event.key === "Escape" : !panel.current?.contains(event.target as Node) && !button.current?.contains(event.target as Node)) {
-        setOpen(false);
-      }
+    const close = () => setOpen(false);
+    const onPointer = (event: PointerEvent) => {
+      const target = event.target as Node;
+      if (!panel.current?.contains(target) && !button.current?.contains(target)) close();
     };
-    document.addEventListener("mousedown", close);
-    document.addEventListener("keydown", close);
+    const onKey = (event: KeyboardEvent) => event.key === "Escape" && close();
+    document.addEventListener("pointerdown", onPointer);
+    document.addEventListener("keydown", onKey);
     return () => {
-      document.removeEventListener("mousedown", close);
-      document.removeEventListener("keydown", close);
+      document.removeEventListener("pointerdown", onPointer);
+      document.removeEventListener("keydown", onKey);
     };
   }, [open]);
 
   const unread = data?.unreadCount ?? 0;
   return (
     <div className="relative">
-      <button ref={button} className="relative rounded p-1 hover:bg-slate-700" onClick={() => setOpen(!open)} aria-label="Notifications" aria-expanded={open}>
+      <button ref={button} className="relative rounded p-1 hover:bg-slate-700" onClick={toggle} aria-label="Notifications" aria-expanded={open}>
         🔔
         {unread > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-red-500 px-1 text-xs text-white">{badge(unread, 9)}</span>}
       </button>
-      {open && position && createPortal(
+      {open && createPortal(
         <div
           ref={panel}
           role="dialog"
           aria-label="Notifications"
           className="fixed z-50 w-80 max-w-[calc(100vw-1rem)] rounded-lg border border-slate-200 bg-white text-slate-800 shadow-xl"
-          style={{ top: position.top, left: position.left }}
+          style={{ top: position.top, left: position.left, width: Math.min(PANEL_WIDTH, window.innerWidth - 16) }}
         >
           <div className="flex items-center justify-between border-b border-slate-100 px-3 py-2">
             <span className="font-semibold">Notifications</span>

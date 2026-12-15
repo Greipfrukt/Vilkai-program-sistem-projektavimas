@@ -2,11 +2,11 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, api, unwrap } from "../api/client";
-import { ErrorText, RoleBadge } from "../components/ui";
+import { ErrorPage, ErrorText, RoleBadge } from "../components/ui";
 import { keys, useTeams } from "../hooks/queries";
 
 export default function TeamsPage() {
-  const { data: teams = [], isLoading } = useTeams();
+  const { data: teams = [], isLoading, error, refetch } = useTeams();
   const client = useQueryClient();
   const navigate = useNavigate();
   const [name, setName] = useState("");
@@ -37,8 +37,10 @@ export default function TeamsPage() {
     mutation.mutate();
   };
 
+  if (error) return <ErrorPage kind="server" onRetry={() => void refetch()} />;
+
   return (
-    <div className="mx-auto max-w-3xl p-6">
+    <div className="mx-auto max-w-3xl p-4 sm:p-6">
       {notice && <div className="mb-4 rounded-md bg-amber-100 px-4 py-2 text-sm text-amber-900">{notice}</div>}
       <h1 className="mb-4 text-2xl font-bold">Your teams</h1>
       {isLoading && <p className="text-slate-500">Loading…</p>}
