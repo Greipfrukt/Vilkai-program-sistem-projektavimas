@@ -29,7 +29,7 @@ export default function NotificationBell({ teamId }: { teamId: number }) {
   const me = useMe();
   const [open, setOpen] = useState(false);
   const [position, setPosition] = useState({ top: 0, left: 0 });
-  const trigger = useRef<HTMLButtonElement>(null);
+  const button = useRef<HTMLButtonElement>(null);
   const panel = useRef<HTMLDivElement>(null);
   const { data } = useNotifications(teamId);
   const client = useQueryClient();
@@ -53,7 +53,7 @@ export default function NotificationBell({ teamId }: { teamId: number }) {
   useLayoutEffect(() => {
     if (!open) return;
     const place = () => {
-      const rect = trigger.current?.getBoundingClientRect();
+      const rect = button.current?.getBoundingClientRect();
       if (!rect) return;
       const width = Math.min(PANEL_WIDTH, window.innerWidth - 16);
       setPosition({ top: rect.bottom + 8, left: Math.max(8, Math.min(rect.left, window.innerWidth - width - 8)) });
@@ -66,13 +66,12 @@ export default function NotificationBell({ teamId }: { teamId: number }) {
       window.removeEventListener("scroll", place, true);
     };
   }, [open]);
-
   useEffect(() => {
     if (!open) return;
     const close = () => setOpen(false);
     const onPointer = (event: PointerEvent) => {
       const target = event.target as Node;
-      if (!panel.current?.contains(target) && !trigger.current?.contains(target)) close();
+      if (!panel.current?.contains(target) && !button.current?.contains(target)) close();
     };
     const onKey = (event: KeyboardEvent) => event.key === "Escape" && close();
     document.addEventListener("pointerdown", onPointer);
@@ -86,7 +85,7 @@ export default function NotificationBell({ teamId }: { teamId: number }) {
   const unread = data?.unreadCount ?? 0;
   return (
     <div className="relative">
-      <button className="relative rounded p-1 hover:bg-slate-700" ref={trigger} onClick={toggle} aria-label="Notifications" aria-expanded={open}>
+      <button ref={button} className="relative rounded p-1 hover:bg-slate-700" onClick={toggle} aria-label="Notifications" aria-expanded={open}>
         🔔
         {unread > 0 && <span className="absolute -right-1 -top-1 rounded-full bg-red-500 px-1 text-xs text-white">{badge(unread, 9)}</span>}
       </button>

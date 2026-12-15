@@ -12,7 +12,7 @@ def test_seed_demo_creates_usable_teams_and_rejects_duplicate_team(client):
 
     login = client.post("/auth/login", json={"email": "aiste@example.com", "password": "Demo-pass-2026"})
     assert login.status_code == 200, login.text
-    headers = {"Authorization": f"Bearer {login.json()['accessToken']}"}
+    headers = {"Authorization": "Bearer " + login.json()["accessToken"]}
     teams = client.get("/teams", headers=headers).json()["items"]
     team = next(team for team in teams if team["name"] == "BEAM Studio")
     assert team["memberCount"] == 6
