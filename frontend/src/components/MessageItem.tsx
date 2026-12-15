@@ -139,7 +139,9 @@ export default function MessageItem({ message, me, isManager, highlighted, onRep
             className="mb-1 block max-w-full truncate border-l-2 border-slate-300 pl-2 text-left text-xs text-slate-500 hover:text-slate-700"
             onClick={() => onOpenOriginal(message.parent!.id!)}
           >
-            {message.parent.isDeleted ? "Message deleted" : `${message.parent.author?.displayName ?? "System"}: ${message.parent.preview}`}
+            {message.parent.isDeleted
+              ? "Message deleted"
+              : `${message.parent.author ? `${message.parent.author.displayName}: ` : ""}${message.parent.preview}`}
           </button>
         )}
         {message.isDeleted ? (

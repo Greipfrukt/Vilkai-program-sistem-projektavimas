@@ -129,7 +129,17 @@ function ChannelMembers({ channel, members, action, onClose }: { channel: Channe
   const channelId = channel.id!;
   const { data } = useQuery({
     queryKey: keys.channelMembers(channelId),
-    queryFn: () => unwrap(api.GET("/channels/{channelId}/members", { params: { path: { channelId }, query: { limit: 50 } } })),
+    // The endpoint is paginated: read every page, so members past the first page are not offered "Add".
+    queryFn: async () => {
+      const items = [];
+      let cursor: string | undefined;
+      do {
+        const page = await unwrap(api.GET("/channels/{channelId}/members", { params: { path: { channelId }, query: { limit: 50, cursor } } }));
+        items.push(...(page.items ?? []));
+        cursor = page.nextCursor ?? undefined;
+      } while (cursor);
+      return { items };
+    },
   });
   const inChannel = new Set<number | undefined>((data?.items ?? []).map((u) => u.id));
   return (
@@ -211,6 +221,15 @@ export default function TeamSettingsPage() {
   const { data: members = [] } = useMembers(teamId);
   const [name, setName] = useState(team.name ?? "");
   const [deleting, setDeleting] = useState(false);
+  const me = useMe();
+  // Spec 4.1: the longest-serving Admin (or Member when there are no Admins) may claim an inactive Owner's team;
+  // whether the Owner really was inactive for 30 days is checked by the server (409 OWNER_ACTIVE).
+  const claimant = (() => {
+    const admins = members.filter((m) => m.role === "ADMIN");
+    const pool = admins.length ? admins : members.filter((m) => m.role === "MEMBER");
+    return pool.reduce<Member | undefined>((best, m) => (!best || m.joinedAt! < best.joinedAt! ? m : best), undefined);
+  })();
+  const canClaim = !isOwner && claimant?.id === me.id;
 
   const leave = () =>
     action.mutate(async () => {
@@ -245,7 +264,7 @@ export default function TeamSettingsPage() {
                 Leave team
               </button>
             )}
-            {!isOwner && (
+            {canClaim && (
               <button className="btn-secondary" onClick={() => action.mutate(() => unwrap(api.POST("/teams/{teamId}/claim-ownership", { params: { path: { teamId } } })))}>
                 Claim ownership (Owner inactive 30 days)
               </button>

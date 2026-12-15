@@ -228,7 +228,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Log in with email and password */
+        /**
+         * Log in with email and password
+         * @description Failed attempts are limited to 10 per email and 50 per client address within 10 minutes; above either limit the response is 429.
+         */
         post: {
             parameters: {
                 query?: never;
@@ -284,7 +287,7 @@ export interface paths {
         put?: never;
         /**
          * Get a new token pair
-         * @description The refresh token is rotated; the old one stops working.
+         * @description The refresh token is rotated; the old one stops working. Reusing it within 30 s returns 401 INVALID_REFRESH_TOKEN without revoking the new token; later reuse revokes all of the user's refresh tokens.
          */
         post: {
             parameters: {

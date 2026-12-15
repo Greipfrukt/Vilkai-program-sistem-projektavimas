@@ -96,3 +96,17 @@ def test_list_pagination_and_calendar(api, board):
     calendar = api.call("GET", "/users/me/tasks", member, params={"from": "2026-12-02", "to": "2026-12-04"}).json()
     assert [t["dueDate"] for t in calendar["items"]] == ["2026-12-02", "2026-12-03", "2026-12-04"]
     assert api.call("GET", "/users/me/tasks", member, params={"from": "2026-01-01", "to": "2026-12-31"}).status_code == 400
+
+
+def test_assignee_cannot_unassign_themselves_even_as_owner(api, board):
+    """Spec 5.2 "Abandon": the assignee cannot unassign themselves; they ask an Owner or Admin."""
+    owner, admin, team = board["owner"], board["admin"], board["team"]
+    task = create(api, owner, team, assigneeId=owner["id"]).json()
+    assert api.call("PATCH", f"/tasks/{task['id']}/assignee", owner, json={"assigneeId": None}).status_code == 403
+    assert status(api, owner, task, "IN_PROGRESS").status_code == 200
+    assert status(api, owner, task, "OPEN").status_code == 403
+    own = create(api, admin, team).json()
+    assert api.call("POST", f"/tasks/{own['id']}/take", admin).status_code == 200
+    assert api.call("PATCH", f"/tasks/{own['id']}/assignee", admin, json={"assigneeId": None}).status_code == 403
+    released = api.call("PATCH", f"/tasks/{own['id']}/assignee", owner, json={"assigneeId": None}).json()
+    assert released["assignee"] is None and released["status"] == "OPEN"

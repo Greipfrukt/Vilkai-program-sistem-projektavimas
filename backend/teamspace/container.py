@@ -52,7 +52,7 @@ class Container:
         access = TeamAccessService(teams, channels, messages, read_states, notifications, tasks, system,
                                    self.notifications, events, clock)
         self.auth = AuthService(users, tokens, Argon2PasswordHasher(), JwtAccessTokenIssuer(config["JWT_SECRET"], clock),
-                                self.email, self.limiter, uow, clock, names, config["APP_URL"])
+                                self.email, self.limiter, uow, clock, names, config["APP_URL"], events)
         self.presence = PresenceService(self.hub, teams, users, self.permissions, events)
         self.profile = ProfileService(users, teams, self.presence, events, uow, names)
         self.realtime = RealtimeService(users, teams, channels, self.permissions, clock)

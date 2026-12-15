@@ -1,11 +1,12 @@
 import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useEffect, useRef } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
-import type { Message, Task } from "../api/client";
+import type { Member, Message, Task } from "../api/client";
 import { useAuth } from "../hooks/auth";
-import { keys, type MessagePages } from "../hooks/queries";
+import { keys, type MessagePages, type PresenceItem } from "../hooks/queries";
 import { previewOf } from "../lib/format";
 import { realtime, type ServerEvent } from "./connection";
+import { noticeStore } from "./notice";
 import { typingStore } from "./typing";
 
 function updateMessages(client: QueryClient, channelId: number, update: (pages: MessagePages) => MessagePages) {
@@ -55,7 +56,10 @@ export function useRealtime() {
     const viewing = (path: string) => route.current.pathname === path || route.current.pathname.startsWith(`${path}/`);
     const closeTeam = (teamId: number, notice: string) => {
       client.invalidateQueries({ queryKey: keys.teams });
+      client.removeQueries({ queryKey: keys.team(teamId) });
+      // Spec 4.1: the client closes the team and tells the user, also when another page is open.
       if (viewing(`/teams/${teamId}`)) route.current.navigate("/", { state: { notice } });
+      else noticeStore.show(notice);
     };
     realtime.start();
     const unsubscribe = realtime.subscribe((event: ServerEvent) => {
@@ -107,7 +111,19 @@ export function useRealtime() {
           typingStore.stop(data.channelId, data.userId);
           break;
         case "presence.changed":
-          client.invalidateQueries({ queryKey: keys.presence(data.teamId) });
+          // Spec 7.3: presence is loaded once (and after every connection.ready), then kept current from events.
+          client.setQueryData<PresenceItem[]>(keys.presence(data.teamId), (items) => {
+            if (!items) return items;
+            const others = items.filter((p) => p.id !== data.userId);
+            if (data.status !== "ONLINE") return others;
+            const known = items.find((p) => p.id === data.userId) ??
+              client.getQueryData<Member[]>(keys.members(data.teamId))?.find((m) => m.id === data.userId);
+            if (!known) {
+              client.invalidateQueries({ queryKey: keys.presence(data.teamId) });
+              return items;
+            }
+            return [...others, { id: data.userId, tag: known.tag, displayName: known.displayName, status: "ONLINE", availability: data.availability }];
+          });
           break;
         case "channel.created":
         case "channel.updated":

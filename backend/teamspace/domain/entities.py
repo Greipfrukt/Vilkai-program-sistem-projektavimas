@@ -48,6 +48,7 @@ class StoredToken:
     user_id: int
     expires_at: datetime
     used_or_revoked_at: datetime | None
+    session_id: str = ""
 
 
 @dataclass(slots=True)

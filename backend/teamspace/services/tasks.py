@@ -95,7 +95,8 @@ class TaskService:
             task, membership = self._locked(user_id, task_id)
             actor = self._users.get(user_id).ref
             if assignee_id is None:
-                if not can_manage_task(membership.role, user_id, task):
+                # Spec 5.2 "Abandon": the assignee cannot unassign themselves, they ask an Owner or Admin.
+                if not can_manage_task(membership.role, user_id, task) or _is_assignee(task, user_id):
                     raise errors.Forbidden()
                 self._ensure_not_done(task)
                 if task.assignee is None:
@@ -155,7 +156,7 @@ class TaskService:
     def _reopen(self, task: Task, membership: Membership, user_id: int) -> str:
         if task.status in (TaskStatus.OPEN, TaskStatus.DONE):
             raise errors.InvalidStatusTransition(extra={"task": task})
-        if not can_manage_task(membership.role, user_id, task):
+        if not can_manage_task(membership.role, user_id, task) or _is_assignee(task, user_id):
             raise errors.Forbidden()
         task.assignee, task.status = None, TaskStatus.OPEN
         return f"@{self._users.get(user_id).tag} moved the task “{task.title}” to {STATUS_LABELS[TaskStatus.OPEN]}"
@@ -218,3 +219,7 @@ class TaskService:
                             task_id=task.id, task_status=task.status if kind is NotificationType.TASK_STATUS_CHANGED else None)
             for r in targets
         ])
+
+
+def _is_assignee(task: Task, user_id: int) -> bool:
+    return task.assignee is not None and task.assignee.id == user_id

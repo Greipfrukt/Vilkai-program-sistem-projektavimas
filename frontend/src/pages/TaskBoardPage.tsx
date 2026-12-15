@@ -95,6 +95,8 @@ function TaskDialog({ task, members, onClose }: { task: Task; members: Member[];
   const [editing, setEditing] = useState(false);
   const isOwner = team.myRole === "OWNER";
   const canManage = isOwner || (team.myRole === "ADMIN" && task.createdBy?.id === me.id);
+  // Spec 5.2 "Abandon": the assignee cannot unassign themselves; they ask an Owner or Admin.
+  const canUnassign = canManage && task.assignee?.id !== me.id;
   const isAssignee = task.assignee?.id === me.id;
   const assignable = members.filter((m) => isOwner || m.role === "MEMBER");
 
@@ -148,7 +150,7 @@ function TaskDialog({ task, members, onClose }: { task: Task; members: Member[];
             Approve
           </button>
         )}
-        {canManage && task.status !== "DONE" && task.status !== "OPEN" && (
+        {canUnassign && task.status !== "DONE" && task.status !== "OPEN" && (
           <button className="btn-secondary" onClick={() => status("OPEN")}>
             Move to Open and unassign
           </button>
@@ -175,7 +177,9 @@ function TaskDialog({ task, members, onClose }: { task: Task; members: Member[];
       {canManage && task.status !== "DONE" && (
         <Field label="Assign to">
           <select className="input mt-3" value={task.assignee?.id ?? ""} onChange={(e) => assign(e.target.value ? Number(e.target.value) : null)}>
-            <option value="">Unassigned</option>
+            <option value="" disabled={!canUnassign}>
+              Unassigned
+            </option>
             {assignable.map((m) => (
               <option key={m.id} value={m.id}>
                 {m.displayName} (@{m.tag})

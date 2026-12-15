@@ -12,14 +12,17 @@ from ..container import Container
 from ..contracts.serialize import to_jsonable
 from ..domain import errors
 from ..domain.groups import channel_group
-from ..infrastructure.realtime.hub import Connection, frame
+from ..infrastructure.realtime.hub import TOKEN_REVOKED, Connection, frame
 from .errors import error_body
 
 api = APIRouter()
 MAX_FRAME = 4096
 TYPING_THROTTLE = 2
 OFFLINE_GRACE = 5.0
-TOKEN_EXPIRED = 4401
+TOKEN_EXPIRED = TOKEN_REVOKED
+# Browsers do not expose WebSocket ping frames to the page, so the server also sends this event: the client
+# treats 30 s without any frame as a lost connection (spec 7.1, Heartbeat). Clients ignore unknown events.
+HEARTBEAT_INTERVAL = 15.0
 ACTIONS = {"typing.start": ("typing.started", True), "typing.stop": ("typing.stopped", False)}
 
 
@@ -51,8 +54,9 @@ class RealtimeSession:
             return
         try:
             user = await _db(self._c.realtime.typing_user)(self._connection.user_id, channel_id)
-        except errors.DomainError as exc:
-            await self._error(exc.code if exc.status == 404 else "CHANNEL_NOT_FOUND", exc.message, action)
+        except errors.DomainError:
+            # Spec 7.2: a channel the user cannot view (also one of a team they are not in) is CHANNEL_NOT_FOUND.
+            await self._error("CHANNEL_NOT_FOUND", "Channel not found.", action)
             return
         event, starting = ACTIONS[action]
         if starting:
@@ -72,9 +76,15 @@ class RealtimeSession:
         await self._connection.send(frame("connection.error", {"code": code, "message": message, "action": action}))
 
 
-async def _go_offline_later(container: Container, user_id: int) -> None:
+async def _heartbeat(connection: Connection) -> None:
+    while True:
+        await asyncio.sleep(HEARTBEAT_INTERVAL)
+        await connection.send(frame("connection.heartbeat", {}))
+
+
+async def _go_offline_later(container: Container, user_id: int, grace: object) -> None:
     await asyncio.sleep(OFFLINE_GRACE)
-    if not container.hub.online_ids([user_id]):
+    if container.hub.end_grace(user_id, grace):
         await _db(container.presence.publish_status)(user_id)
 
 
@@ -90,12 +100,14 @@ async def realtime(websocket: WebSocket) -> None:
         await websocket.send_denial_response(JSONResponse(error_body(exc.code, exc.message), status_code=401))
         return
     await websocket.accept()
-    connection = Connection(websocket, user.id)
+    connection = Connection(websocket, user.id, claims.get("sid") or None)
     first = container.hub.register(connection)
     try:
         container.hub.attach(connection, await _db(container.realtime.connect)(user.id))
     except BaseException:
-        container.hub.unregister(connection)
+        grace = container.hub.unregister(connection)
+        if grace is not None:
+            asyncio.ensure_future(_go_offline_later(container, user.id, grace))
         raise
     await connection.send(frame("connection.ready", {"connectionId": connection.id, "userId": user.id}))
     if first:
@@ -103,6 +115,7 @@ async def realtime(websocket: WebSocket) -> None:
     session = RealtimeSession(container, connection)
     expiry = asyncio.get_running_loop().call_later(
         max(0.0, claims["exp"] - time.time()), lambda: asyncio.ensure_future(websocket.close(code=TOKEN_EXPIRED)))
+    heartbeat = asyncio.ensure_future(_heartbeat(connection))
     try:
         while websocket.application_state is WebSocketState.CONNECTED:
             raw = await websocket.receive_text()
@@ -114,5 +127,7 @@ async def realtime(websocket: WebSocket) -> None:
         pass
     finally:
         expiry.cancel()
-        if container.hub.unregister(connection):
-            asyncio.ensure_future(_go_offline_later(container, user.id))
+        heartbeat.cancel()
+        grace = container.hub.unregister(connection)
+        if grace is not None:
+            asyncio.ensure_future(_go_offline_later(container, user.id, grace))

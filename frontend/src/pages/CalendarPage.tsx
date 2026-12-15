@@ -2,15 +2,17 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link } from "react-router-dom";
 import { api, unwrap, type Task } from "../api/client";
+import { useMe } from "../hooks/auth";
 import { keys, useTeams } from "../hooks/queries";
-import { isoDate, STATUS_LABELS } from "../lib/format";
+import { formatMonth, isoDate, STATUS_LABELS, todayIn } from "../lib/format";
 
 const WEEKDAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];
 
 export default function CalendarPage() {
+  const me = useMe();
   const [month, setMonth] = useState(() => {
-    const today = new Date();
-    return new Date(today.getFullYear(), today.getMonth(), 1);
+    const [year, monthNumber] = todayIn(me).split("-").map(Number);
+    return new Date(year, monthNumber - 1, 1);
   });
   const first = isoDate(month);
   const last = isoDate(new Date(month.getFullYear(), month.getMonth() + 1, 0));
@@ -24,7 +26,7 @@ export default function CalendarPage() {
   const leading = (month.getDay() + 6) % 7;
   const days = new Date(month.getFullYear(), month.getMonth() + 1, 0).getDate();
   const cells = [...Array(leading).fill(null), ...Array.from({ length: days }, (_, i) => i + 1)];
-  const today = isoDate(new Date());
+  const today = todayIn(me);
   const shift = (delta: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + delta, 1));
 
   return (
@@ -34,7 +36,7 @@ export default function CalendarPage() {
         <button className="btn-secondary" onClick={() => shift(-1)}>
           ‹
         </button>
-        <span className="w-40 text-center font-medium">{month.toLocaleDateString(undefined, { month: "long", year: "numeric" })}</span>
+        <span className="w-40 text-center font-medium">{formatMonth(month, me)}</span>
         <button className="btn-secondary" onClick={() => shift(1)}>
           ›
         </button>

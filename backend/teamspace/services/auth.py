@@ -10,6 +10,7 @@ from ..domain.ports import (
     AuthTokenRepository,
     Clock,
     EmailSender,
+    EventPublisher,
     PasswordHasher,
     RateLimiter,
     UnitOfWork,
@@ -23,7 +24,7 @@ from ..domain.rules.names import (
     is_valid_tag_format,
     normalize_tag,
 )
-from ..domain.rules.tokens import hash_secret, new_secret
+from ..domain.rules.tokens import hash_secret, new_secret, new_session_id
 
 VERIFICATION_TTL = timedelta(hours=24)
 REFRESH_TTL = timedelta(days=30)
@@ -49,12 +50,13 @@ class Session:
 class AuthService:
     def __init__(self, users: UserRepository, tokens: AuthTokenRepository, hasher: PasswordHasher,
                  access_tokens: AccessTokenIssuer, email: EmailSender, limiter: RateLimiter, uow: UnitOfWork,
-                 clock: Clock, names: NameFilter, app_url: str) -> None:
+                 clock: Clock, names: NameFilter, app_url: str, events: EventPublisher) -> None:
         self._users = users
         self._tokens = tokens
         self._hasher = hasher
         self._access = access_tokens
         self._email = email
+        self._events = events
         self._limiter = limiter
         self._uow = uow
         self._clock = clock
@@ -139,10 +141,11 @@ class AuthService:
             user = self._users.get(stored.user_id)
             if stored.used_or_revoked_at is None and stored.expires_at > now and user is not None:
                 self._tokens.revoke_refresh(stored.id, now)
-                return self._open_session(user)
+                return self._open_session(user, stored.session_id)
             revoked_at = stored.used_or_revoked_at
             if revoked_at is not None and now - revoked_at > REFRESH_REUSE_GRACE:
                 self._tokens.revoke_all_refresh(stored.user_id, now)
+                self._events.revoke_sessions(stored.user_id, None)
         raise errors.InvalidRefreshToken()
 
     def logout(self, user_id: int, refresh_token: str | None) -> None:
@@ -152,6 +155,9 @@ class AuthService:
             stored = self._tokens.find_refresh(hash_secret(refresh_token))
             if stored is not None and stored.user_id == user_id and stored.used_or_revoked_at is None:
                 self._tokens.revoke_refresh(stored.id, self._clock.now())
+                # Spec 7.1: the session's open WebSockets close with 4401. Tokens issued before sessions existed
+                # carry no session id, so then every connection of the user is closed (others reconnect).
+                self._events.revoke_sessions(user_id, stored.session_id or None)
 
     def authenticate(self, access_token: str) -> User:
         claims = self._access.decode(access_token)
@@ -166,13 +172,14 @@ class AuthService:
     def delete_unverified(self) -> int:
         return self._users.delete_unverified_created_before(self._clock.now() - UNVERIFIED_TTL)
 
-    def _open_session(self, user: User) -> Session:
+    def _open_session(self, user: User, session_id: str = "") -> Session:
         now = self._clock.now()
         user.last_seen_at = now
         self._users.save(user)
+        session_id = session_id or new_session_id()
         refresh, refresh_hash = new_secret()
-        self._tokens.add_refresh(user.id, refresh_hash, now + REFRESH_TTL, now)
-        access, expires_at = self._access.issue(user)
+        self._tokens.add_refresh(user.id, refresh_hash, now + REFRESH_TTL, now, session_id)
+        access, expires_at = self._access.issue(user, session_id)
         return Session(user, access, expires_at, refresh)
 
     def _send_verification(self, user: User) -> None:

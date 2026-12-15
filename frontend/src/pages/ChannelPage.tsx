@@ -114,8 +114,7 @@ function Composer({ channelId, replyTo, onCancelReply }: { channelId: number; re
     // Clear at once: the user may keep typing the next message while this one is on its way.
     setText("");
     setError(null);
-    if (lastTyping.current) realtime.send("typing.stop", { channelId });
-    lastTyping.current = 0;
+    // No typing.stop on send (spec 7.3): receivers clear the indicator on message.created from this author.
     onCancelReply();
     void deliver(content, parentId, clientMessageId);
   };
@@ -151,7 +150,8 @@ function Composer({ channelId, replyTo, onCancelReply }: { channelId: number; re
       {replyTo && (
         <div className="mb-2 flex items-center justify-between rounded bg-slate-100 px-2 py-1 text-xs text-slate-600">
           <span className="truncate">
-            Replying to {replyTo.author?.displayName ?? "System"}: {replyTo.content}
+            Replying to {replyTo.author ? `${replyTo.author.displayName}: ` : ""}
+            {replyTo.content}
           </span>
           <button onClick={onCancelReply}>✕</button>
         </div>

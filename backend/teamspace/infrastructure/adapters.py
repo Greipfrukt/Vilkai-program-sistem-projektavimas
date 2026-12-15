@@ -42,10 +42,12 @@ class JwtAccessTokenIssuer:
         self._secret = secret
         self._clock = clock
 
-    def issue(self, user: User) -> tuple[str, datetime]:
+    def issue(self, user: User, session_id: str) -> tuple[str, datetime]:
         now = self._clock.now()
         expires_at = now + ACCESS_TTL
-        claims = {"sub": str(user.id), "tag": user.tag, "iat": int(now.timestamp()), "exp": int(expires_at.timestamp())}
+        # sid ties the token to its login session, so a WebSocket opened with it closes when the session is revoked.
+        claims = {"sub": str(user.id), "tag": user.tag, "sid": session_id, "iat": int(now.timestamp()),
+                  "exp": int(expires_at.timestamp())}
         return jwt.encode(claims, self._secret, algorithm="HS256"), expires_at
 
     def decode(self, token: str) -> dict[str, Any]:

@@ -64,6 +64,9 @@ class AfterCommitPublisher:
     def drop(self, group: str) -> None:
         self._send({"kind": "drop", "group": group})
 
+    def revoke_sessions(self, user_id: int, session_id: str | None) -> None:
+        self._send({"kind": "revoke", "userId": user_id, "sessionId": session_id})
+
     def _send(self, envelope: dict[str, Any]) -> None:
         transaction.on_commit(lambda: self._safe_publish(envelope))
 

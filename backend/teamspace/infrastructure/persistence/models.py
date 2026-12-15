@@ -41,6 +41,8 @@ class EmailVerificationToken(models.Model):
 class RefreshToken(models.Model):
     user = models.ForeignKey(User, on_delete=models.CASCADE, related_name="+")
     token_hash = models.CharField(max_length=128, unique=True)
+    # One login session: kept when the token is rotated, so revoking it can close that session's WebSockets.
+    session_id = models.CharField(max_length=32, default="")
     expires_at = models.DateTimeField()
     revoked_at = models.DateTimeField(null=True)
     created_at = models.DateTimeField()

@@ -39,6 +39,8 @@ export function useMembers(teamId: number) {
   });
 }
 
+export type PresenceItem = NonNullable<ReturnType<typeof usePresence>["data"]>[number];
+
 export function usePresence(teamId: number) {
   return useQuery({
     queryKey: keys.presence(teamId),

@@ -185,13 +185,14 @@ class DjangoAuthTokenRepository:
     def invalidate_verifications(self, user_id: int, moment: datetime) -> None:
         m.EmailVerificationToken.objects.filter(user_id=user_id, used_at__isnull=True).update(used_at=moment)
 
-    def add_refresh(self, user_id: int, token_hash: str, expires_at: datetime, created_at: datetime) -> None:
+    def add_refresh(self, user_id: int, token_hash: str, expires_at: datetime, created_at: datetime,
+                    session_id: str) -> None:
         m.RefreshToken.objects.create(user_id=user_id, token_hash=token_hash, expires_at=expires_at,
-                                      created_at=created_at)
+                                      created_at=created_at, session_id=session_id)
 
     def find_refresh(self, token_hash: str) -> StoredToken | None:
         row = m.RefreshToken.objects.select_for_update().filter(token_hash=token_hash).first()
-        return StoredToken(row.id, row.user_id, row.expires_at, row.revoked_at) if row else None
+        return StoredToken(row.id, row.user_id, row.expires_at, row.revoked_at, row.session_id) if row else None
 
     def revoke_refresh(self, token_id: int, moment: datetime) -> None:
         m.RefreshToken.objects.filter(pk=token_id).update(revoked_at=moment)

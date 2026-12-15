@@ -39,6 +39,16 @@ export function formatDate(value: string, me: Me | null): string {
   return date.toLocaleDateString(LOCALES[me?.dateFormat ?? "AUTO"], { ...DATE_ORDER[me?.dateFormat ?? "AUTO"], timeZone: "UTC" });
 }
 
+/** Month and year in the user's date format, e.g. for the calendar heading. */
+export function formatMonth(month: Date, me: Me | null): string {
+  return month.toLocaleDateString(LOCALES[me?.dateFormat ?? "AUTO"], { month: "long", year: "numeric" });
+}
+
+/** Today's date (YYYY-MM-DD) in the user's time zone, falling back to the device's. */
+export function todayIn(me: Me | null): string {
+  return new Intl.DateTimeFormat("en-CA", { timeZone: me?.timeZone ?? undefined, year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());
+}
+
 export function isoDate(date: Date): string {
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
 }
