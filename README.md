@@ -179,7 +179,7 @@ cd backend
 python manage.py seed_demo
 ```
 
-Creates demo accounts at `@example.com`, a populated "BEAM Studio" team and a "Thesis Group" team. The demo password is defined by `DEMO_PASSWORD` in the command. Use `--owner TAG`, `--team NAME` or `--include TAG` to customize the seed. It refuses to create a team already owned by that account; use only on development databases.
+Creates eight verified accounts (`aiste`, `tomas`, `greta`, `lukas`, `ieva`, `mantas`, `rokas`, `simona` at `@example.com`, password `Demo-pass-2026`) and two populated teams, "BEAM Studio" and "Thesis Group". Use `--owner TAG`, `--team NAME` or `--include TAG` to customize the demo. Team names must be unique for their owner. Use it only on development databases.
 
 ## Backend layout
 
