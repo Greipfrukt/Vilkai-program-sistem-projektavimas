@@ -1,7 +1,7 @@
 from typing import Annotated
 
 from django.conf import settings
-from fastapi import Cookie, Query, Response, status
+from fastapi import Cookie, Query, Request, Response, status
 
 from ...contracts.schemas import (
     AuthTokensOut,
@@ -55,8 +55,9 @@ def resend_verification(body: rq.EmailIn, c: AppContainer) -> None:
 
 
 @api.post("/auth/login", response_model=LoginResultOut)
-def login(body: rq.LoginIn, response: Response, c: AppContainer) -> LoginResultOut:
-    return _login_result(response, c.auth.login(body.email, body.password))
+def login(body: rq.LoginIn, request: Request, response: Response, c: AppContainer) -> LoginResultOut:
+    client = request.client.host if request.client else None
+    return _login_result(response, c.auth.login(body.email, body.password, client))
 
 
 @api.post("/auth/refresh", response_model=AuthTokensOut)

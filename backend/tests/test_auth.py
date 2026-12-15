@@ -1,4 +1,7 @@
-def test_register_verify_login_refresh_logout(api, client):
+from datetime import timedelta
+
+
+def test_register_verify_login_refresh_logout(api, client, container, monkeypatch):
     user = api.register("pijus")
     assert user["emailVerified"] is False and user["displayName"] == "pijus"
     login = client.post("/auth/login", json={"email": "PIJUS@example.com", "password": "password123"})
@@ -20,6 +23,9 @@ def test_register_verify_login_refresh_logout(api, client):
 
     rotated = client.post("/auth/refresh", json={"refreshToken": tokens["refreshToken"]})
     assert rotated.status_code == 200
+    # Reuse after the grace window for concurrent tabs is treated as theft (see test_session_security.py).
+    later = container.clock.now() + timedelta(minutes=1)
+    monkeypatch.setattr(container.clock, "now", lambda: later)
     reused = client.post("/auth/refresh", json={"refreshToken": tokens["refreshToken"]})
     assert reused.json()["error"]["code"] == "INVALID_REFRESH_TOKEN"
     revoked = client.post("/auth/refresh", json={"refreshToken": rotated.json()["refreshToken"]})
