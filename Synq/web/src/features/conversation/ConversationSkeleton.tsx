@@ -4,7 +4,12 @@ import './conversation.css'
 
 const TEXT_WIDTHS = ['72%', '48%', '80%', '40%']
 
-export function ConversationSkeleton({ label, canWrite = true }: { label: string; canWrite?: boolean }) {
+type Props = {
+  label: string
+  composerText?: string | null
+}
+
+export function ConversationSkeleton({ label, composerText = 'Connecting…' }: Props) {
   return (
     <div className="conversation">
       <div className="conversation__scroll">
@@ -20,7 +25,7 @@ export function ConversationSkeleton({ label, canWrite = true }: { label: string
           ))}
         </SkeletonGroup>
       </div>
-      {canWrite && <DisabledComposer text="Connecting…" />}
+      {composerText && <DisabledComposer text={composerText} />}
     </div>
   )
 }

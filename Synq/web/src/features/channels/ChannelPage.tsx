@@ -3,6 +3,7 @@ import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import { Button } from '../../components/Button'
 import { Alert, EmptyState } from '../../components/EmptyState'
+import { AccessCard } from '../../layout/AccessCard'
 import { useToast } from '../../components/toastContext'
 import { Page } from '../../layout/AppLayout'
 import { useCurrentUser } from '../auth/authContext'
@@ -32,18 +33,24 @@ export function ChannelPage() {
   if (isPending) return <ConversationPageSkeleton label="Loading channel…" />
 
   if (!channel) {
-    const hidden = error instanceof ApiError && (error.status === 404 || error.status === 403)
+    if (error instanceof ApiError && (error.status === 404 || error.status === 403)) {
+      return (
+        <AccessCard title="You don’t have access" to={`/w/${workspace.id}`} action="Back to my channels">
+          This channel doesn’t exist or you don’t have access to it.
+        </AccessCard>
+      )
+    }
     return (
       <Page title="Channel">
         <EmptyState
-          title={hidden ? 'Channel not found' : 'Could not load channel'}
+          title="Could not load channel"
           action={
             <Link to={`/w/${workspace.id}/channels`} className="btn btn--secondary">
               Browse channels
             </Link>
           }
         >
-          {hidden ? 'It does not exist or you do not have access.' : 'Check your connection and try again.'}
+          Check your connection and try again.
         </EmptyState>
       </Page>
     )
@@ -88,16 +95,18 @@ export function ChannelPage() {
           )}
         </span>
       }
+      notice={
+        /* FR-019: archyvuotas kanalas – tik skaitymui */
+        channel.archived && (
+          <>
+            This channel was archived
+            {channel.archivedAtUtc ? ` on ${new Date(channel.archivedAtUtc).toLocaleDateString()}` : ''}. You can read
+            its history but not post.
+          </>
+        )
+      }
     >
       <div style={{ display: 'flex', flexDirection: 'column', gap: 12, height: '100%' }}>
-        {/* FR-019: archyvuotas kanalas – tik skaitymui */}
-        {channel.archived && (
-          <Alert kind="info">
-            This channel was archived
-            {channel.archivedAtUtc ? ` on ${new Date(channel.archivedAtUtc).toLocaleDateString()}` : ''}. You can
-            read its history but not post.
-          </Alert>
-        )}
         {canJoin && <Alert kind="info">You are previewing this channel. Join to post messages.</Alert>}
         {showPeople && <ParticipantsPanel workspaceId={workspace.id} channel={channel} />}
 
@@ -107,6 +116,7 @@ export function ChannelPage() {
           canWrite={channel.myAccess.canWrite && !channel.archived}
           canModerate={channel.myAccess.canManage && channel.myAccess.canRead}
           composerPlaceholder={`Message #${channel.name}`}
+          readOnlyText={channel.archived ? 'You can’t send messages in an archived channel' : undefined}
         />
       </div>
       {channel.myAccess.canManage && (

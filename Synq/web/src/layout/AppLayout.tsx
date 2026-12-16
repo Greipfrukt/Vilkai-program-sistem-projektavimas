@@ -42,7 +42,9 @@ export function AppLayout({ rail, sidebar, children }: Props) {
 }
 
 /** Turinio srities antraštė ir slenkamas kūnas. */
-export function Page({ title, actions, children }: { title: ReactNode; actions?: ReactNode; children: ReactNode }) {
+type PageProps = { title: ReactNode; actions?: ReactNode; notice?: ReactNode; children: ReactNode }
+
+export function Page({ title, actions, notice, children }: PageProps) {
   const heading = useRef<HTMLHeadingElement>(null)
   usePageTitle(heading)
 
@@ -54,6 +56,11 @@ export function Page({ title, actions, children }: { title: ReactNode; actions?:
         </h1>
         {actions && <div className="main__actions">{actions}</div>}
       </header>
+      {notice && (
+        <div className="main__notice" role="status">
+          {notice}
+        </div>
+      )}
       <div className="main__body">{children}</div>
     </>
   )

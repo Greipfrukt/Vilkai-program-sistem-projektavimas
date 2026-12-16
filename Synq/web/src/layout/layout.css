@@ -85,6 +85,45 @@
   margin-left: auto;
 }
 
+.main__notice {
+  padding: 8px 24px;
+  border-bottom: 1px solid var(--c-border);
+  background: var(--c-surface-2);
+  font-size: 14px;
+  font-weight: 500;
+  text-align: center;
+}
+
+.access-page {
+  display: grid;
+  flex: 1;
+  place-items: center;
+  min-height: 0;
+  padding: 24px 16px;
+  overflow-y: auto;
+  background: var(--c-surface);
+}
+
+.access-card {
+  display: grid;
+  gap: 8px;
+  width: min(400px, 100%);
+  padding: 32px;
+  border: 1px solid var(--c-border);
+  border-radius: var(--radius-lg);
+  background: var(--c-bg);
+}
+
+.access-card__title {
+  font-size: 20px;
+  font-weight: 600;
+}
+
+.access-card__text {
+  margin: 0 0 16px;
+  color: var(--c-text-muted);
+}
+
 .main__body {
   flex: 1;
   min-height: 0;
