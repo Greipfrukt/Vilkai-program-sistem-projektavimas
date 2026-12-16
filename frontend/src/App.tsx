@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Navigate, Route, Routes, useLocation } from "react-router-dom";
+import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { useAuth } from "./hooks/auth";
 import { CheckEmailPage, LoginPage, RegisterPage, VerifyEmailPage } from "./pages/AuthPages";
 import CalendarPage from "./pages/CalendarPage";
@@ -10,12 +10,12 @@ import TeamLayout, { TeamHome } from "./pages/TeamLayout";
 import TeamSettingsPage from "./pages/TeamSettingsPage";
 import TeamsPage from "./pages/TeamsPage";
 import AppShell from "./components/AppShell";
-import { ErrorPage } from "./components/ui";
+import { ContentPanel, ErrorPage, Hint } from "./components/ui";
 
 function RequireAuth({ children }: { children: ReactNode }) {
   const { user, ready } = useAuth();
   const location = useLocation();
-  if (!ready) return <div className="p-8 text-slate-500">Loading…</div>;
+  if (!ready) return <Hint className="page" />;
   if (!user) return <Navigate to="/login" state={{ from: location.pathname }} replace />;
   return <>{children}</>;
 }
@@ -34,9 +34,12 @@ export default function App() {
           </RequireAuth>
         }
       >
-        <Route index element={<TeamsPage />} />
-        <Route path="profile" element={<ProfilePage />} />
-        <Route path="calendar" element={<CalendarPage />} />
+        <Route element={<ContentPanel><Outlet /></ContentPanel>}>
+          <Route index element={<TeamsPage />} />
+          <Route path="profile" element={<ProfilePage />} />
+          <Route path="calendar" element={<CalendarPage />} />
+          <Route path="*" element={<ErrorPage kind="not-found" />} />
+        </Route>
         <Route path="teams/:teamId" element={<TeamLayout />}>
           <Route index element={<TeamHome />} />
           <Route path="channels/:channelId" element={<ChannelPage />} />
@@ -44,7 +47,6 @@ export default function App() {
           <Route path="settings" element={<TeamSettingsPage />} />
           <Route path="*" element={<ErrorPage kind="not-found" />} />
         </Route>
-        <Route path="*" element={<ErrorPage kind="not-found" />} />
       </Route>
     </Routes>
   );
