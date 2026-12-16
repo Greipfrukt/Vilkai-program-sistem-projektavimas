@@ -45,6 +45,7 @@ struct ChannelView: View {
             title: "# \(name)",
             placeholder: "Message #\(name)",
             readOnlyReason: readOnlyReason,
+            canModerate: channel.myAccess.canManage && readOnlyReason == nil,
             api: store.api
         )
         .toolbar {
