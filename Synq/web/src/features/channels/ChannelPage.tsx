@@ -3,10 +3,10 @@ import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import { Button } from '../../components/Button'
 import { Alert, EmptyState } from '../../components/EmptyState'
-import { LoadingScreen } from '../../components/Spinner'
 import { useToast } from '../../components/toastContext'
 import { Page } from '../../layout/AppLayout'
 import { useCurrentUser } from '../auth/authContext'
+import { ConversationPageSkeleton } from '../conversation/ConversationSkeleton'
 import { ConversationView } from '../conversation/ConversationView'
 import type { WorkspaceOutletContext } from '../workspaces/WorkspaceLayout'
 import { ChannelSettingsDialog } from './ChannelSettingsDialog'
@@ -29,7 +29,7 @@ export function ChannelPage() {
   const [showPeople, setShowPeople] = useState(false)
   const [settingsOpen, setSettingsOpen] = useState(false)
 
-  if (isPending) return <LoadingScreen label="Loading channel…" />
+  if (isPending) return <ConversationPageSkeleton label="Loading channel…" />
 
   if (!channel) {
     const hidden = error instanceof ApiError && (error.status === 404 || error.status === 403)

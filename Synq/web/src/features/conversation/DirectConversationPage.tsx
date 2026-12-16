@@ -1,9 +1,9 @@
 import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import { EmptyState } from '../../components/EmptyState'
-import { LoadingScreen } from '../../components/Spinner'
 import { Page } from '../../layout/AppLayout'
 import type { WorkspaceOutletContext } from '../workspaces/WorkspaceLayout'
+import { ConversationPageSkeleton } from './ConversationSkeleton'
 import { ConversationView } from './ConversationView'
 import { useConversation } from './queries'
 
@@ -12,7 +12,7 @@ export function DirectConversationPage() {
   const { conversationId = '' } = useParams()
   const { data: conversation, error, isPending } = useConversation(workspace.id, conversationId)
 
-  if (isPending) return <LoadingScreen label="Loading conversation…" />
+  if (isPending) return <ConversationPageSkeleton label="Loading conversation…" />
 
   if (!conversation) {
     const hidden = error instanceof ApiError && (error.status === 404 || error.status === 403)

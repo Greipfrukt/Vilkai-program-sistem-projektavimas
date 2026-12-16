@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { Spinner } from '../../components/Spinner'
+import { NavSkeleton } from '../../layout/NavSkeleton'
 import { UnreadBadge } from '../conversation/ConversationSidebarSection'
 import { useConversations } from '../conversation/queries'
 import { canManageWorkspace, type Workspace } from '../workspaces/queries'
@@ -22,11 +22,7 @@ export function ChannelSidebarSection({ workspace }: { workspace: Workspace }) {
         <span>Channels</span>
       </div>
 
-      {isPending && (
-        <div className="nav-section__status">
-          <Spinner label="Loading channels" />
-        </div>
-      )}
+      {isPending && <NavSkeleton label="Loading channels" />}
       {isError && <div className="nav-item muted">Could not load channels</div>}
 
       {channels?.map((c) => {

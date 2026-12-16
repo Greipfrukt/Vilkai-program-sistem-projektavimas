@@ -2,10 +2,11 @@ import { useEffect, useState } from 'react'
 import { errorMessage } from '../../api/client'
 import { Button } from '../../components/Button'
 import { Alert, EmptyState } from '../../components/EmptyState'
-import { LoadingScreen, Spinner } from '../../components/Spinner'
+import { Spinner } from '../../components/Spinner'
 import { useCurrentUser } from '../auth/authContext'
 import { useChatScroll } from './chatScroll'
 import { Composer } from './Composer'
+import { ConversationSkeleton } from './ConversationSkeleton'
 import { setActiveConversation } from './conversations'
 import type { Message } from './history'
 import type { MessageActions } from './MessageItem'
@@ -77,7 +78,7 @@ export function ConversationView({
   }
 
   if (history.isPending) {
-    return <LoadingScreen label="Loading messages…" />
+    return <ConversationSkeleton label="Loading messages…" canWrite={canWrite} />
   }
 
   if (history.isError && messages.length === 0) {

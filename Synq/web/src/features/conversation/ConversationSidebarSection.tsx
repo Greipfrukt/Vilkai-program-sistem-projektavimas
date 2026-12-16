@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { NavLink } from 'react-router-dom'
-import { Spinner } from '../../components/Spinner'
+import { NavSkeleton } from '../../layout/NavSkeleton'
 import { useCurrentUser } from '../auth/authContext'
 import { useOnlineUsers } from '../presence/queries'
 import { unreadBadge, type Conversation } from './conversations'
@@ -38,11 +38,7 @@ export function ConversationSidebarSection({ workspaceId }: { workspaceId: strin
       <div className="nav-section__head">
         <span>Direct messages</span>
       </div>
-      {isPending && (
-        <div className="nav-section__status">
-          <Spinner label="Loading conversations" />
-        </div>
-      )}
+      {isPending && <NavSkeleton label="Loading conversations" />}
       {isError && <div className="nav-item muted">Could not load conversations</div>}
       {!isPending && !isError && conversations.length === 0 && <div className="nav-item muted">No conversations yet</div>}
       {conversations.map((c) => (

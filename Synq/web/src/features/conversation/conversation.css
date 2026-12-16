@@ -40,6 +40,20 @@
   background: var(--c-surface);
 }
 
+.message--skeleton:hover {
+  background: none;
+}
+
+.message--skeleton > .skeleton {
+  border-radius: 50%;
+}
+
+.message--skeleton .message__main {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+}
+
 .message__main {
   flex: 1;
   min-width: 0;
@@ -85,6 +99,19 @@
 
 .composer:focus-within {
   border-color: var(--c-focus);
+}
+
+.composer--disabled {
+  background: var(--c-surface);
+}
+
+.composer__input:disabled {
+  resize: none;
+  cursor: not-allowed;
+}
+
+.composer__footer--end {
+  justify-content: flex-end;
 }
 
 .composer__input {

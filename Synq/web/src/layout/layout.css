@@ -92,6 +92,11 @@
   padding: 24px;
 }
 
+.main__body--conversation {
+  display: flex;
+  flex-direction: column;
+}
+
 /* Šoninio meniu skyriai ir eilutės */
 .nav-section {
   margin-bottom: 16px;
@@ -111,10 +116,6 @@
   text-transform: uppercase;
 }
 
-.nav-section__status {
-  padding: 4px 16px;
-}
-
 .nav-item {
   display: flex;
   align-items: center;
@@ -130,6 +131,10 @@
 
 .nav-item:hover {
   background: var(--c-surface-2);
+}
+
+.nav-item--skeleton:hover {
+  background: none;
 }
 
 .nav-item.active {

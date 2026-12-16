@@ -1,16 +1,18 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, NavLink, Outlet, useParams } from 'react-router-dom'
+import { Link, NavLink, Outlet, useMatch, useParams } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import { Button } from '../../components/Button'
 import { EmptyState } from '../../components/EmptyState'
 import { LoadingScreen } from '../../components/Spinner'
 import { AppLayout, Page } from '../../layout/AppLayout'
+import { SidebarSkeleton } from '../../layout/NavSkeleton'
 import { useRealtimeWorkspace } from '../../realtime/realtimeContext'
 import { UserMenu } from '../auth/UserMenu'
 import { ChannelSidebarSection } from '../channels/ChannelSidebarSection'
 import { useLiveChannels } from '../channels/useLiveChannels'
 import { ConversationSidebarSection } from '../conversation/ConversationSidebarSection'
+import { ConversationPageSkeleton } from '../conversation/ConversationSkeleton'
 import { useLiveMessages } from '../conversation/useLiveMessages'
 import { useLivePresence } from '../presence/queries'
 import { MyInvitationsList } from '../invitations/MyInvitations'
@@ -51,6 +53,8 @@ export function Shell({ sidebar, children }: { sidebar?: ReactNode; children: Re
 export function WorkspaceLayout() {
   const { workspaceId = '' } = useParams()
   const { data: workspace, error, isPending } = useWorkspace(workspaceId)
+  const onChannel = useMatch('/w/:workspaceId/c/:channelId')
+  const onConversation = useMatch('/w/:workspaceId/d/:conversationId')
   const queryClient = useQueryClient()
   useRealtimeWorkspace(workspaceId)
   useLiveMessages(workspaceId)
@@ -71,8 +75,12 @@ export function WorkspaceLayout() {
 
   if (isPending) {
     return (
-      <Shell>
-        <LoadingScreen label="Loading workspace…" />
+      <Shell sidebar={<SidebarSkeleton label="Loading workspace…" />}>
+        {onChannel || onConversation ? (
+          <ConversationPageSkeleton label="Loading conversation…" />
+        ) : (
+          <LoadingScreen label="Loading page…" />
+        )}
       </Shell>
     )
   }
