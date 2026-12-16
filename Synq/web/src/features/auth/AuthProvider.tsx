@@ -4,6 +4,7 @@ import { api, ApiError, call, setUnauthorizedHandler } from '../../api/client'
 import { useToast } from '../../components/toastContext'
 import { clearOutbox } from '../conversation/outboxStore'
 import { AuthContext, type AuthApi, type AuthState } from './authContext'
+import { stateAfterFailedRestore } from './sessionRestore'
 
 /**
  * A-02 – sesijos būsena visai aplikacijai.
@@ -17,19 +18,18 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const expiredNoticeShown = useRef(false)
 
   // Sesijos atkūrimas perkrovus puslapį.
+  const restoreSession = useCallback(
+    () =>
+      call(api.GET('/sessions/current')).then(
+        (session) => setState({ status: 'authenticated', user: session.user }),
+        (error: unknown) => setState(stateAfterFailedRestore(error)),
+      ),
+    [],
+  )
+
   useEffect(() => {
-    let cancelled = false
-    call(api.GET('/sessions/current'))
-      .then((session) => {
-        if (!cancelled) setState({ status: 'authenticated', user: session.user })
-      })
-      .catch(() => {
-        if (!cancelled) setState({ status: 'anonymous', user: null })
-      })
-    return () => {
-      cancelled = true
-    }
-  }, [])
+    void restoreSession()
+  }, [restoreSession])
 
   const clearSession = useCallback(() => {
     clearOutbox()
@@ -77,8 +77,8 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [])
 
   const value = useMemo<AuthApi>(
-    () => ({ ...state, signIn, register, signOut, updateDisplayName }),
-    [state, signIn, register, signOut, updateDisplayName],
+    () => ({ ...state, restoreSession, signIn, register, signOut, updateDisplayName }),
+    [state, restoreSession, signIn, register, signOut, updateDisplayName],
   )
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

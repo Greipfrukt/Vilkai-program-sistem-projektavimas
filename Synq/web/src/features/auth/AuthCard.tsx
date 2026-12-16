@@ -7,7 +7,7 @@ type Props = {
   title: string
   pageTitle: string
   children: ReactNode
-  footer: ReactNode
+  footer?: ReactNode
 }
 
 export function AuthCard({ title, pageTitle, children, footer }: Props) {
@@ -22,7 +22,7 @@ export function AuthCard({ title, pageTitle, children, footer }: Props) {
           {title}
         </h1>
         {children}
-        <p className="auth-card__switch">{footer}</p>
+        {footer && <p className="auth-card__switch">{footer}</p>}
       </section>
     </div>
   )

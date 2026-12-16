@@ -6,9 +6,11 @@ export type OwnUser = Schemas['OwnUser']
 export type AuthState =
   | { status: 'loading'; user: null }
   | { status: 'anonymous'; user: null }
+  | { status: 'unreachable'; user: null }
   | { status: 'authenticated'; user: OwnUser }
 
 export type AuthApi = AuthState & {
+  restoreSession: () => Promise<void>
   signIn: (email: string, password: string) => Promise<void>
   register: (email: string, displayName: string, password: string) => Promise<void>
   signOut: () => Promise<void>
