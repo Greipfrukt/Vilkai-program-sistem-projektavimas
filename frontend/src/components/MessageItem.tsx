@@ -1,8 +1,9 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { Pencil, Pin, Reply, SmilePlus, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { api, errorMessage, unwrap, type Me, type Message, type ReactionSummary } from "../api/client";
 import { keys, type MessagePages } from "../hooks/queries";
-import { formatDateTime } from "../lib/format";
+import { formatDateTime, formatTime } from "../lib/format";
 import Highlighted from "./Highlighted";
 import { Avatar } from "./ui";
 
@@ -13,6 +14,8 @@ type Props = {
   me: Me;
   isManager: boolean;
   highlighted: boolean;
+  /** Follows another message of the same author: no avatar or name, the time shows on hover. */
+  compact: boolean;
   onReply: (message: Message) => void;
   onOpenOriginal: (messageId: number) => void;
 };
@@ -36,13 +39,13 @@ function ReactionChip({ messageId, reaction, onToggle }: { messageId: number; re
   return (
     <span className="relative" onMouseEnter={() => { setHovered(true); setRequested(true); }} onMouseLeave={() => setHovered(false)}>
       <button
-        className={`rounded-full border px-2 text-sm ${reaction.reactedByMe ? "border-indigo-400 bg-indigo-50" : "border-slate-200 bg-white"}`}
+        className={`rounded-full border px-2 text-body ${reaction.reactedByMe ? "border-accent bg-accent-wash" : "border-line bg-surface"}`}
         onClick={onToggle}
       >
         {emoji} {reaction.count}
       </button>
       {hovered && (
-        <span className="absolute bottom-full left-0 z-20 mb-1 whitespace-nowrap rounded bg-slate-800 px-2 py-0.5 text-xs text-white">
+        <span className="absolute bottom-full left-0 z-10 mb-1 whitespace-nowrap rounded-control bg-black px-2 py-1 text-caption text-white">
           {data ? `${users.map((u) => u.displayName).join(", ")}${more > 0 ? ` and ${more} more` : ""}` : "Loading…"}
         </span>
       )}
@@ -50,7 +53,7 @@ function ReactionChip({ messageId, reaction, onToggle }: { messageId: number; re
   );
 }
 
-export default function MessageItem({ message, me, isManager, highlighted, onReply, onOpenOriginal }: Props) {
+export default function MessageItem({ message, me, isManager, highlighted, compact, onReply, onOpenOriginal }: Props) {
   const client = useQueryClient();
   const [editing, setEditing] = useState(false);
   const [draft, setDraft] = useState(message.content ?? "");
@@ -100,10 +103,10 @@ export default function MessageItem({ message, me, isManager, highlighted, onRep
 
   if (isSystem) {
     return (
-      <div id={`message-${messageId}`} className={`group flex items-center gap-2 px-4 py-1 text-sm text-slate-500 ${highlighted ? "bg-yellow-100" : ""}`}>
-        <span className="italic">{message.content}</span>
-        <span className="text-xs text-slate-400">{formatDateTime(message.createdAt!, me)}</span>
-        <button className="ml-auto hidden text-xs text-indigo-600 group-hover:inline" onClick={() => onReply(message)}>
+      <div id={`message-${messageId}`} className={`group flex items-baseline gap-2 border-l-4 border-transparent py-1 pl-15 pr-5 text-caption text-muted ${highlighted ? "bg-accent-soft" : ""}`}>
+        <span>{message.content}</span>
+        <span className="shrink-0 caption" title={formatDateTime(message.createdAt!, me)}>{formatTime(message.createdAt!, me)}</span>
+        <button className="link ml-auto hidden text-caption group-hover:inline" onClick={() => onReply(message)}>
           Reply
         </button>
       </div>
@@ -112,7 +115,7 @@ export default function MessageItem({ message, me, isManager, highlighted, onRep
 
   const mentionRanges = (message.mentions ?? []).flatMap((m) => {
     const strong = m.type === "CHANNEL" || m.userId === me.id;
-    const className = strong ? "bg-amber-200 font-semibold text-amber-900" : "bg-indigo-100 text-indigo-800";
+    const className = strong ? "bg-blue-100 font-semibold" : "bg-accent-soft";
     const text = m.type === "USER" && m.tag ? `@${m.tag}` : undefined;
     return (m.ranges ?? []).map((range) => ({ ...range, text, className }));
   });
@@ -123,20 +126,29 @@ export default function MessageItem({ message, me, isManager, highlighted, onRep
   return (
     <div
       id={`message-${messageId}`}
-      className={`group relative flex gap-3 px-4 py-2 hover:bg-slate-50 ${highlighted ? "bg-yellow-100" : ""} ${mentionsMe ? "border-l-4 border-amber-400" : ""}`}
+      className={`group relative flex gap-3 border-l-4 pl-4 pr-5 ${compact ? "py-0.5" : "pb-0.5 pt-2"} ${highlighted ? "bg-accent-soft" : "hover:bg-hover"} ${mentionsMe ? "border-accent" : "border-transparent"}`}
     >
-      <Avatar name={message.author?.displayName ?? "?"} />
+      {compact ? (
+        <span className="w-8 shrink-0 whitespace-nowrap text-center caption leading-5 tracking-tight opacity-0 group-hover:opacity-100" title={formatDateTime(message.createdAt!, me)}>
+          {formatTime(message.createdAt!, me).replace(/\s?[AP]M$/i, "")}
+        </span>
+      ) : (
+        <span className="pt-0.5">
+          <Avatar id={message.author?.id} name={message.author?.displayName ?? "?"} />
+        </span>
+      )}
       <div className="min-w-0 flex-1">
-        <div className="flex items-baseline gap-2">
-          <span className="font-semibold">{message.author?.displayName}</span>
-          <span className="text-xs text-slate-400">@{message.author?.tag}</span>
-          <span className="text-xs text-slate-400">{formatDateTime(message.createdAt!, me)}</span>
-          {message.editedAt && <span className="text-xs text-slate-400">(edited)</span>}
-          {message.isPinned && <span className="text-xs text-amber-600">📌 pinned</span>}
-        </div>
+        {!compact && (
+          <div className="flex flex-wrap items-baseline gap-x-2">
+            <span className="font-semibold">{message.author?.displayName}</span>
+            <span className="caption" title={formatDateTime(message.createdAt!, me)}>{formatTime(message.createdAt!, me)}</span>
+            {message.isPinned && <span className="inline-flex items-center gap-1 text-caption text-accent"><Pin size={12} /> Pinned</span>}
+            <span className="caption opacity-0 group-hover:opacity-100">@{message.author?.tag}</span>
+          </div>
+        )}
         {message.parent && (
           <button
-            className="mb-1 block max-w-full truncate border-l-2 border-slate-300 pl-2 text-left text-xs text-slate-500 hover:text-slate-700"
+            className="mb-1 block max-w-full truncate border-l-2 border-line-strong pl-2 text-left text-caption text-muted hover:text-ink"
             onClick={() => onOpenOriginal(message.parent!.id!)}
           >
             {message.parent.isDeleted
@@ -145,7 +157,7 @@ export default function MessageItem({ message, me, isManager, highlighted, onRep
           </button>
         )}
         {message.isDeleted ? (
-          <p className="text-sm italic text-slate-400">Message deleted</p>
+          <p className="text-body italic text-muted">Message deleted</p>
         ) : editing ? (
           <div>
             <textarea className="input" value={draft} onChange={(e) => setDraft(e.target.value)} maxLength={4000} rows={3} />
@@ -156,12 +168,13 @@ export default function MessageItem({ message, me, isManager, highlighted, onRep
               <button className="btn-secondary" onClick={() => setEditing(false)}>
                 Cancel
               </button>
-              <span className="self-center text-xs text-slate-400">{5 - (message.editCount ?? 0)} edits left</span>
+              <span className="self-center caption">{5 - (message.editCount ?? 0)} edits left</span>
             </div>
           </div>
         ) : (
-          <p className="whitespace-pre-wrap break-words text-sm">
+          <p className="whitespace-pre-wrap break-words text-body">
             <Highlighted text={message.content ?? ""} ranges={mentionRanges} />
+            {message.editedAt && <span className="caption"> (edited)</span>}
           </p>
         )}
         {!message.isDeleted && (message.reactions ?? []).length > 0 && (
@@ -171,39 +184,39 @@ export default function MessageItem({ message, me, isManager, highlighted, onRep
             ))}
           </div>
         )}
-        {error && <p className="text-xs text-red-600">{error}</p>}
+        {error && <p className="error-text mt-1">{error}</p>}
       </div>
       {!message.isDeleted && !editing && (
-        <div className="absolute -top-3 right-4 hidden gap-1 rounded-md border border-slate-200 bg-white p-0.5 shadow-sm group-hover:flex">
-          <button className="btn-ghost px-2 py-0.5" onClick={() => onReply(message)} title="Reply">
-            ↩
+        <div className="absolute popover -top-3 right-4 hidden gap-1 p-1 group-hover:flex">
+          <button className="btn-ghost btn-icon" onClick={() => onReply(message)} title="Reply">
+            <Reply size={16} />
           </button>
-          <button className="btn-ghost px-2 py-0.5" onClick={() => setPicker(!picker)} title="React">
-            🙂
+          <button className="btn-ghost btn-icon" onClick={() => setPicker(!picker)} title="React">
+            <SmilePlus size={16} />
           </button>
           {canEdit && (
-            <button className="btn-ghost px-2 py-0.5" onClick={() => { setDraft(message.content ?? ""); setEditing(true); }} title="Edit">
-              ✏️
+            <button className="btn-ghost btn-icon" onClick={() => { setDraft(message.content ?? ""); setEditing(true); }} title="Edit">
+              <Pencil size={16} />
             </button>
           )}
           {isManager && (
-            <button className="btn-ghost px-2 py-0.5" onClick={() => pin.mutate()} title={message.isPinned ? "Unpin" : "Pin"}>
-              📌
+            <button className="btn-ghost btn-icon" onClick={() => pin.mutate()} title={message.isPinned ? "Unpin" : "Pin"}>
+              <Pin size={16} />
             </button>
           )}
           {canDelete && (
-            <button className="btn-ghost px-2 py-0.5" onClick={() => remove.mutate()} title="Delete">
-              🗑
+            <button className="btn-ghost btn-icon" onClick={() => remove.mutate()} title="Delete">
+              <Trash2 size={16} />
             </button>
           )}
         </div>
       )}
       {picker && (
-        <div className="absolute right-4 top-5 z-10 flex gap-1 rounded-md border border-slate-200 bg-white p-1 shadow">
+        <div className="popover absolute right-4 top-5 z-10 flex gap-1 p-1">
           {QUICK_EMOJI.map((emoji) => {
             const mine = !!message.reactions?.find((r) => r.emoji === emoji)?.reactedByMe;
             return (
-              <button key={emoji} className="rounded px-1 text-lg hover:bg-slate-100" onClick={() => { react.mutate({ emoji, mine }); setPicker(false); }}>
+              <button key={emoji} className="rounded-full px-1 text-section hover:bg-hover" onClick={() => { react.mutate({ emoji, mine }); setPicker(false); }}>
                 {emoji}
               </button>
             );

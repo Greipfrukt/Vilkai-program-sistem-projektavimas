@@ -1,31 +1,48 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { Pin, SendHorizontal } from "lucide-react";
 import { useEffect, useMemo, useRef, useState, type KeyboardEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ApiError, api, errorMessage, unwrap, type Message, type UserRef } from "../api/client";
 import MessageItem from "../components/MessageItem";
-import { errorKind, ErrorPage, Modal } from "../components/ui";
+import { ChannelIcon, CloseButton, errorKind, ErrorPage, Hint, Modal } from "../components/ui";
 import { useMe } from "../hooks/auth";
 import { keys, useChannels, useMessages, usePins, useUnread, type MessagePages } from "../hooks/queries";
 import { useNumberParam, useTeamContext } from "../hooks/team";
-import { formatDateTime } from "../lib/format";
+import { dayOf, formatDateTime, formatDay } from "../lib/format";
 import { realtime } from "../realtime/connection";
 import { useTyping } from "../realtime/typing";
 
 const TYPING_INTERVAL = 3000;
 const HIGHLIGHT_MS = 2000;
+const GROUP_MS = 5 * 60_000;
+
+/** Whether a message continues the previous one's block, so the author is not repeated. */
+function continues(previous: Message, message: Message): boolean {
+  return (
+    previous.type !== "SYSTEM" &&
+    message.type !== "SYSTEM" &&
+    message.author?.id !== undefined &&
+    previous.author?.id === message.author.id &&
+    // Quotes and the "Pinned" label sit with the author line.
+    !message.parent &&
+    !message.isPinned &&
+    Date.parse(message.createdAt!) - Date.parse(previous.createdAt!) < GROUP_MS
+  );
+}
 
 function PinnedList({ channelId, onOpen, onClose }: { channelId: number; onOpen: (id: number) => void; onClose: () => void }) {
   const me = useMe();
   const { data } = usePins(channelId);
   return (
     <Modal title={`Pinned (${data?.pinnedCount ?? 0})`} onClose={onClose}>
-      <ul className="max-h-96 divide-y divide-slate-100 overflow-y-auto">
+      {data && !data.items?.length && <Hint>No pinned messages.</Hint>}
+      <ul className="max-h-96 divide-y divide-line overflow-y-auto">
         {(data?.items ?? []).map((pin) => (
           <li key={pin.message?.id}>
-            <button className="w-full py-2 text-left text-sm hover:bg-slate-50" onClick={() => onOpen(pin.message!.id!)}>
-              <div className="font-medium">{pin.message?.author?.displayName ?? "System"}</div>
-              <div className="text-slate-600">{pin.message?.preview}</div>
-              <div className="text-xs text-slate-400">
+            <button className="row" onClick={() => onOpen(pin.message!.id!)}>
+              <div className="font-semibold">{pin.message?.author?.displayName ?? "System"}</div>
+              <div className="text-muted">{pin.message?.preview}</div>
+              <div className="caption">
                 Pinned by {pin.pinnedBy?.displayName} · {formatDateTime(pin.pinnedAt!, me)}
               </div>
             </button>
@@ -36,7 +53,7 @@ function PinnedList({ channelId, onOpen, onClose }: { channelId: number; onOpen:
   );
 }
 
-function Composer({ channelId, replyTo, onCancelReply }: { channelId: number; replyTo: Message | null; onCancelReply: () => void }) {
+function Composer({ channelId, channelName, replyTo, onCancelReply }: { channelId: number; channelName: string; replyTo: Message | null; onCancelReply: () => void }) {
   const client = useQueryClient();
   const [text, setText] = useState("");
   const [error, setError] = useState<string | null>(null);
@@ -128,50 +145,51 @@ function Composer({ channelId, replyTo, onCancelReply }: { channelId: number; re
 
   const options = suggestions?.items ?? [];
   return (
-    <div className="relative border-t border-slate-200 bg-white p-3">
+    <div className="relative px-5">
       {mentionQuery.length >= 3 && (options.length > 0 || suggestions?.canMentionChannel) && (
-        <ul className="absolute bottom-full left-3 mb-1 w-64 rounded-md border border-slate-200 bg-white shadow-lg">
+        <ul className="popover absolute bottom-full left-5 z-20 mb-1 w-64 overflow-hidden">
           {suggestions?.canMentionChannel && "channel".startsWith(mentionQuery.toLowerCase()) && (
             <li>
-              <button className="w-full px-3 py-1 text-left text-sm hover:bg-slate-50" onClick={() => pickMention("channel")}>
-                @channel <span className="text-slate-400">notify everyone</span>
+              <button className="row" onClick={() => pickMention("channel")}>
+                @channel <span className="text-muted">notify everyone</span>
               </button>
             </li>
           )}
           {options.map((user) => (
             <li key={user.id}>
-              <button className="w-full px-3 py-1 text-left text-sm hover:bg-slate-50" onClick={() => pickMention(user)}>
-                {user.displayName} <span className="text-slate-400">@{user.tag}</span>
+              <button className="row" onClick={() => pickMention(user)}>
+                {user.displayName} <span className="text-muted">@{user.tag}</span>
               </button>
             </li>
           ))}
         </ul>
       )}
       {replyTo && (
-        <div className="mb-2 flex items-center justify-between rounded bg-slate-100 px-2 py-1 text-xs text-slate-600">
+        <div className="mb-2 flex items-center justify-between gap-2 rounded-control border border-line px-2 py-1 text-caption text-muted">
           <span className="truncate">
             Replying to {replyTo.author ? `${replyTo.author.displayName}: ` : ""}
             {replyTo.content}
           </span>
-          <button onClick={onCancelReply}>✕</button>
+          <CloseButton label="Cancel reply" onClick={onCancelReply} />
         </div>
       )}
-      <div className="flex gap-2">
+      <div className="flex items-end gap-2 rounded-panel border border-line-strong bg-surface p-1.5 transition-colors focus-within:border-muted">
         <textarea
           ref={input}
-          className="input resize-none"
-          rows={2}
-          placeholder="Write a message. Enter sends, Shift+Enter adds a line."
+          className="field-sizing-content max-h-40 min-w-0 flex-1 resize-none px-2 py-1.5 text-body outline-none placeholder:text-muted"
+          rows={Math.min(7, text.split("\n").length)}
+          aria-label="Write a message"
+          placeholder={`Message ${channelName}`}
           value={text}
           maxLength={4000}
           onChange={(e) => change(e.target.value)}
           onKeyDown={keyDown}
         />
-        <button className="btn-primary" onClick={send} disabled={!text.trim()}>
-          Send
+        <button className="btn-primary h-8 w-8 shrink-0 disabled:bg-transparent disabled:text-muted" style={{ padding: 0 }} onClick={send} disabled={!text.trim()} aria-label="Send" title="Send">
+          <SendHorizontal size={16} />
         </button>
       </div>
-      {error && <p className="mt-1 text-xs text-red-600">{error}</p>}
+      {error && <p className="error-text mt-1">{error}</p>}
     </div>
   );
 }
@@ -291,45 +309,53 @@ export default function ChannelPage() {
       ? <ErrorPage kind="no-access" title="Channel not found" />
       : <ErrorPage kind="server" onRetry={() => void messages.refetch()} />;
   }
-  const latestPin = pins?.items?.[0];
 
   return (
-    <div className="flex h-full flex-col">
-      <div className="flex items-center gap-3 border-b border-slate-200 bg-white px-4 py-2">
-        <h1 className="font-semibold">
-          {channel?.type === "PRIVATE" ? "🔒 " : "# "}
-          {channel?.name}
+    <div className="flex h-full flex-col bg-surface">
+      <div className="flex h-12 shrink-0 items-center gap-3 border-b border-line px-5">
+        <h1 className="section-title flex min-w-0 items-center gap-1">
+          <ChannelIcon type={channel?.type} />
+          <span className="truncate">{channel?.name}</span>
         </h1>
-        <button className="btn-ghost text-xs" onClick={() => setShowPins(true)}>
-          📌 Pinned ({pins?.pinnedCount ?? 0})
+        <button className="btn-ghost btn-sm shrink-0" onClick={() => setShowPins(true)}>
+          <Pin size={16} /> Pinned ({pins?.pinnedCount ?? 0})
         </button>
         {channel?.type === "PRIVATE" && (
-          <button className="btn-ghost ml-auto text-xs" onClick={leave}>
+          <button className="btn-ghost btn-sm ml-auto shrink-0" onClick={leave}>
             Leave channel
           </button>
         )}
       </div>
-      {latestPin && (
-        <button className="truncate border-b border-amber-200 bg-amber-50 px-4 py-1 text-left text-sm text-amber-900" onClick={() => setShowPins(true)}>
-          📌 {latestPin.message?.author?.displayName ?? "System"}: {latestPin.message?.preview}
-        </button>
-      )}
-      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto py-2" onScroll={() => (atBottom.current = nearBottom())}>
+      <div ref={scroller} className="min-h-0 flex-1 overflow-y-auto" onScroll={() => (atBottom.current = nearBottom())}>
+        {/* Few messages sit at the bottom, next to the composer. */}
+        <div className="flex min-h-full flex-col justify-end py-3">
         {messages.hasPreviousPage && (
           <div className="text-center">
-            <button className="btn-ghost text-xs" onClick={() => messages.fetchPreviousPage()} disabled={messages.isFetchingPreviousPage}>
+            <button className="btn-ghost btn-sm" onClick={() => messages.fetchPreviousPage()} disabled={messages.isFetchingPreviousPage}>
               Load older messages
             </button>
           </div>
         )}
-        {messages.isLoading && <p className="px-4 text-slate-500">Loading…</p>}
-        {items.map((message) => (
+        {messages.isLoading && <Hint className="px-5" />}
+        {messages.isSuccess && items.length === 0 && <Hint className="px-5">No messages yet. Say hello.</Hint>}
+        {items.map((message, index) => {
+          const previous = items[index - 1];
+          const day = dayOf(new Date(message.createdAt!), me);
+          const newDay = !previous || dayOf(new Date(previous.createdAt!), me) !== day;
+          return (
           <div key={message.id}>
+            {newDay && (
+              <div className="my-2 flex items-center gap-3 px-5 caption font-medium">
+                <span className="h-px flex-1 bg-line" />
+                {formatDay(day, me)}
+                <span className="h-px flex-1 bg-line" />
+              </div>
+            )}
             {message.id === dividerId && (
-              <div className="my-1 flex items-center gap-2 px-4 text-xs font-semibold text-red-600">
-                <span className="h-px flex-1 bg-red-300" />
-                NEW
-                <span className="h-px flex-1 bg-red-300" />
+              <div className="my-1 flex items-center gap-2 px-5 text-caption font-semibold text-accent">
+                <span className="h-px flex-1 bg-accent" />
+                New
+                <span className="h-px flex-1 bg-accent" />
               </div>
             )}
             <MessageItem
@@ -337,27 +363,33 @@ export default function ChannelPage() {
               me={me}
               isManager={isManager}
               highlighted={highlight === message.id}
+              compact={!newDay && message.id !== dividerId && continues(previous, message)}
               onReply={setReplyTo}
               onOpenOriginal={openOriginal}
             />
           </div>
-        ))}
+          );
+        })}
         {messages.hasNextPage && (
           <div className="text-center">
-            <button className="btn-ghost text-xs" onClick={() => messages.fetchNextPage()} disabled={messages.isFetchingNextPage}>
+            <button className="btn-ghost btn-sm" onClick={() => messages.fetchNextPage()} disabled={messages.isFetchingNextPage}>
               Load newer messages
             </button>
-            <button className="btn-ghost text-xs" onClick={() => { setParams({}); setDivider({ channelId, messageId: null }); }}>
+            <button className="btn-ghost btn-sm" onClick={() => { setParams({}); setDivider({ channelId, messageId: null }); }}>
               Jump to latest
             </button>
           </div>
         )}
         <div ref={bottom} />
+        </div>
       </div>
-      <div className="h-5 px-4 text-xs text-slate-500">
-        {typing.length > 0 && `${typing.map((t) => t.displayName).join(", ")} ${typing.length > 1 ? "are" : "is"} typing…`}
+      <Composer channelId={channelId} channelName={channel ? `#${channel.name}` : ""} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} />
+      <div className="flex h-7 shrink-0 items-center justify-between gap-4 px-5 caption">
+        <span className="truncate">
+          {typing.length > 0 && `${typing.map((t) => t.displayName).join(", ")} ${typing.length > 1 ? "are" : "is"} typing…`}
+        </span>
+        <span className="hidden shrink-0 md:inline">Enter to send, Shift+Enter for a new line</span>
       </div>
-      <Composer channelId={channelId} replyTo={replyTo} onCancelReply={() => setReplyTo(null)} />
       {showPins && <PinnedList channelId={channelId} onOpen={openOriginal} onClose={() => setShowPins(false)} />}
     </div>
   );
