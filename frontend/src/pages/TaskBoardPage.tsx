@@ -1,12 +1,13 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { Plus } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { useSearchParams } from "react-router-dom";
 import { ApiError, api, unwrap, type Member, type Task, type TaskStatus } from "../api/client";
-import { ErrorText, Field, Modal } from "../components/ui";
+import { ErrorText, Field, Hint, Modal, StatusBadge } from "../components/ui";
 import { useMe } from "../hooks/auth";
 import { keys, useMembers, useTasks } from "../hooks/queries";
 import { useTeamContext } from "../hooks/team";
-import { formatDate, formatDateTime, STATUS_LABELS } from "../lib/format";
+import { formatDate, formatDateTime, formatShortDate } from "../lib/format";
 
 const COLUMNS: TaskStatus[] = ["OPEN", "IN_PROGRESS", "PENDING_REVIEW", "DONE"];
 
@@ -115,20 +116,20 @@ function TaskDialog({ task, members, onClose }: { task: Task; members: Member[];
 
   return (
     <Modal title={task.title ?? "Task"} onClose={onClose}>
-      <dl className="mb-3 grid grid-cols-3 gap-y-1 text-sm">
-        <dt className="text-slate-500">Status</dt>
-        <dd className="col-span-2">{STATUS_LABELS[task.status ?? "OPEN"]}</dd>
-        <dt className="text-slate-500">Assignee</dt>
+      <dl className="mb-3 grid grid-cols-3 gap-y-1 text-body">
+        <dt className="text-muted">Status</dt>
+        <dd className="col-span-2"><StatusBadge status={task.status ?? "OPEN"} /></dd>
+        <dt className="text-muted">Assignee</dt>
         <dd className="col-span-2">{task.assignee ? `${task.assignee.displayName} (@${task.assignee.tag})` : "Unassigned"}</dd>
-        <dt className="text-slate-500">Due</dt>
+        <dt className="text-muted">Due</dt>
         <dd className="col-span-2">{task.dueDate ? formatDate(task.dueDate, me) : "No due date"}</dd>
-        <dt className="text-slate-500">Created by</dt>
+        <dt className="text-muted">Created by</dt>
         <dd className="col-span-2">{task.createdBy?.displayName}</dd>
-        <dt className="text-slate-500">Updated</dt>
+        <dt className="text-muted">Updated</dt>
         <dd className="col-span-2">{formatDateTime(task.updatedAt!, me)}</dd>
       </dl>
-      {task.description && <p className="mb-3 whitespace-pre-wrap rounded bg-slate-50 p-2 text-sm">{task.description}</p>}
-      {task.reviewComment && <p className="mb-3 rounded bg-amber-50 p-2 text-sm text-amber-900">Review comment: {task.reviewComment}</p>}
+      {task.description && <p className="mb-3 whitespace-pre-wrap rounded-control border border-line px-3 py-2">{task.description}</p>}
+      {task.reviewComment && <p className="notice mb-3">Review comment: {task.reviewComment}</p>}
       <div className="flex flex-wrap gap-2">
         {task.status === "OPEN" && !task.assignee && (
           <button className="btn-primary" onClick={take}>
@@ -175,18 +176,20 @@ function TaskDialog({ task, members, onClose }: { task: Task; members: Member[];
         </div>
       )}
       {canManage && task.status !== "DONE" && (
-        <Field label="Assign to">
-          <select className="input mt-3" value={task.assignee?.id ?? ""} onChange={(e) => assign(e.target.value ? Number(e.target.value) : null)}>
-            <option value="" disabled={!canUnassign}>
-              Unassigned
-            </option>
-            {assignable.map((m) => (
-              <option key={m.id} value={m.id}>
-                {m.displayName} (@{m.tag})
+        <div className="mt-4">
+          <Field label="Assign to">
+            <select className="input" value={task.assignee?.id ?? ""} onChange={(e) => assign(e.target.value ? Number(e.target.value) : null)}>
+              <option value="" disabled={!canUnassign}>
+                Unassigned
               </option>
-            ))}
-          </select>
-        </Field>
+              {assignable.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.displayName} (@{m.tag})
+                </option>
+              ))}
+            </select>
+          </Field>
+        </div>
       )}
       <ErrorText error={mutation.error} />
     </Modal>
@@ -215,14 +218,14 @@ export default function TaskBoardPage() {
   const visible = tasks.filter(FILTERS[filter].keep(me.id!));
 
   return (
-    <div className="flex h-full flex-col overflow-y-auto p-3 sm:p-4 lg:overflow-hidden">
-      <div className="mb-3 flex flex-wrap items-center gap-2 sm:gap-3">
-        <h1 className="text-xl font-semibold">Task board</h1>
+    <div className="flex h-full flex-col page overflow-y-auto lg:overflow-hidden">
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <h1 className="page-title">Task board</h1>
         <div className="flex gap-1" role="group" aria-label="Filter tasks">
           {(Object.keys(FILTERS) as Filter[]).map((key) => (
             <button
               key={key}
-              className={`rounded-full border px-3 py-0.5 text-sm ${filter === key ? "border-indigo-600 bg-indigo-600 text-white" : "border-slate-300 bg-white hover:bg-slate-50"}`}
+              className="nav-item"
               aria-pressed={filter === key}
               title={FILTERS[key].hint}
               onClick={() => setFilter(key)}
@@ -233,26 +236,27 @@ export default function TaskBoardPage() {
         </div>
         {isManager && (
           <button className="btn-primary ml-auto" onClick={() => setCreating(true)}>
-            New task
+            <Plus size={16} /> New task
           </button>
         )}
       </div>
-      {isLoading && <p className="text-slate-500">Loading…</p>}
+      {isLoading && <Hint className="mb-3" />}
       <div className="grid gap-3 sm:grid-cols-2 lg:min-h-0 lg:flex-1 lg:grid-cols-4">
         {COLUMNS.map((column) => (
-          <section key={column} className="flex flex-col rounded-lg bg-slate-100 p-2 lg:min-h-0">
-            <h2 className="mb-2 text-sm font-semibold text-slate-600">
-              {STATUS_LABELS[column]} ({visible.filter((t) => t.status === column).length})
+          <section key={column} className="flex flex-col rounded-panel bg-canvas p-3 lg:min-h-0">
+            <h2 className="mb-3 text-body font-medium">
+              <StatusBadge status={column} /> <span className="font-normal text-muted">({visible.filter((t) => t.status === column).length})</span>
             </h2>
-            <div className="flex flex-col gap-2 overflow-y-auto">
+            <div className="flex flex-col gap-2 overflow-y-auto p-0.5">
+              {!isLoading && !visible.some((t) => t.status === column) && <Hint>No tasks</Hint>}
               {visible
                 .filter((t) => t.status === column)
                 .map((task) => (
-                  <button key={task.id} className="card p-3 text-left hover:border-indigo-300" onClick={() => setParams({ task: String(task.id) })}>
-                    <div className="text-sm font-medium">{task.title}</div>
-                    <div className="mt-1 flex justify-between text-xs text-slate-500">
-                      <span>{task.assignee ? `@${task.assignee.tag}` : "Unassigned"}</span>
-                      {task.dueDate && <span>{formatDate(task.dueDate, me)}</span>}
+                  <button key={task.id} className="card p-3 text-left hover:border-accent" onClick={() => setParams({ task: String(task.id) })}>
+                    <div className="text-body font-medium">{task.title}</div>
+                    <div className="mt-1 flex justify-between gap-2 caption">
+                      <span className="truncate">{task.assignee ? `@${task.assignee.tag}` : "Unassigned"}</span>
+                      {task.dueDate && <span className="shrink-0">{formatShortDate(task.dueDate, me)}</span>}
                     </div>
                   </button>
                 ))}

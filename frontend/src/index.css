@@ -1,26 +1,227 @@
 @import "tailwindcss";
+@import "@fontsource-variable/noto-sans/index.css";
+@import "@fontsource-variable/noto-sans/wght-italic.css";
 
-@utility btn {
-  @apply inline-flex items-center justify-center gap-1 rounded-md px-3 py-1.5 text-sm font-medium transition disabled:opacity-50;
+/*
+ * Design tokens. Tailwind's own colours, sizes, radii, shadows and weights are switched off, so only
+ * the values below exist. Components use the role names (accent, muted, line…); the blue scale is for
+ * the dark frame and for the status and highlight styles.
+ */
+@theme {
+  --color-*: initial;
+  --color-white: #fff;
+  --color-black: #000;
+  /* 700 and 900 are the brand blues; the others are lighter and darker shades of them. */
+  --color-blue-50: #dde2f1;
+  --color-blue-100: #c5cde8;
+  --color-blue-200: #a9b5dd;
+  --color-blue-700: #404e7c;
+  --color-blue-800: #333d66;
+  --color-blue-900: #251f47;
+  --color-blue-950: #1a1534;
+  --color-online: #86cb92;
+
+  --font-sans: "Noto Sans Variable", "Noto Sans", sans-serif;
+
+  --text-*: initial;
+  --text-caption: 0.75rem;
+  --text-caption--line-height: 1rem;
+  --text-button: 0.8125rem;
+  --text-button--line-height: 1.125rem;
+  --text-body: 0.875rem;
+  --text-body--line-height: 1.25rem;
+  --text-section: 1.125rem;
+  --text-section--line-height: 1.75rem;
+  --text-title: 1.5rem;
+  --text-title--line-height: 2rem;
+  --text-display: 3rem;
+  --text-display--line-height: 3.5rem;
+
+  --font-weight-*: initial;
+  --font-weight-normal: 400;
+  --font-weight-medium: 500;
+  --font-weight-semibold: 600;
+  --font-weight-bold: 700;
+
+  --radius-*: initial;
+  --radius-control: 0.375rem;
+  --radius-panel: 0.625rem;
+  --radius-frame: 1rem;
+
+  --shadow-*: initial;
+  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.16);
 }
-@utility btn-primary {
-  @apply btn bg-indigo-600 text-white hover:bg-indigo-700;
+
+/* Role colours. Inline, so a utility follows whichever of the two sets below applies where it is used. */
+@theme inline {
+  --color-accent: var(--accent);
+  --color-on-accent: var(--on-accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-strong: var(--accent-strong);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-wash: var(--accent-wash);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-surface: var(--surface);
+  --color-canvas: var(--canvas);
+  --color-hover: var(--hover);
+  --color-danger: var(--danger);
 }
-@utility btn-secondary {
-  @apply btn border border-slate-300 bg-white text-slate-700 hover:bg-slate-100;
+
+@layer base {
+  /* Light set: the content area, and popovers even when they open from the dark frame. */
+  :root,
+  .popover {
+    /* The accent needs at least 4.5:1 contrast with white text. */
+    --accent: var(--color-blue-700);
+    --on-accent: var(--color-white);
+    --accent-hover: var(--color-blue-800);
+    --accent-strong: var(--color-blue-900);
+    --accent-soft: color-mix(in srgb, var(--color-blue-50) 60%, white);
+    --accent-wash: color-mix(in srgb, var(--color-blue-50) 30%, white);
+    --ink: #1d1c1d;
+    /* The one grey for text: readable on white, on canvas and on light blue. */
+    --muted: #5b5d66;
+    --line: color-mix(in srgb, black 10%, white);
+    --line-strong: color-mix(in srgb, black 24%, white);
+    --surface: var(--color-white);
+    /* Neutral background behind white cards. */
+    --canvas: #f4f5f8;
+    --hover: color-mix(in srgb, black 4%, transparent);
+    /* Errors and destructive actions. */
+    --danger: #b91c1c;
+  }
+  /* Dark set: header, team rail and sidebar. */
+  .frame {
+    --accent: var(--color-blue-200);
+    --on-accent: var(--color-blue-950);
+    --accent-strong: var(--color-white);
+    --accent-soft: var(--color-blue-700);
+    --ink: var(--color-white);
+    --muted: color-mix(in srgb, white 74%, var(--color-blue-900));
+    --line-strong: color-mix(in srgb, white 28%, transparent);
+    --hover: color-mix(in srgb, white 10%, transparent);
+  }
+  :root {
+    accent-color: var(--accent);
+    /* Avatar backgrounds, picked by user id. Each has at least 4.5:1 contrast with white text. */
+    --avatar-0: #3f6a9b;
+    --avatar-1: #8a5a2b;
+    --avatar-2: #7a4f8f;
+    --avatar-3: #2b7367;
+    --avatar-4: #a04848;
+    --avatar-5: #5b6472;
+    --avatar-6: #6b6a24;
+    --avatar-7: #9a4672;
+  }
+  body {
+    @apply bg-surface text-body text-ink;
+  }
+  code {
+    font-family: inherit;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 1px;
+  }
 }
-@utility btn-danger {
-  @apply btn bg-red-600 text-white hover:bg-red-700;
+
+/* Typography */
+@utility page-title {
+  @apply text-title font-bold;
 }
-@utility btn-ghost {
-  @apply btn text-slate-600 hover:bg-slate-200;
+@utility section-title {
+  @apply text-section font-semibold;
 }
-@utility input {
-  @apply w-full rounded-md border border-slate-300 bg-white px-3 py-2 text-sm outline-none focus:border-indigo-500 focus:ring-2 focus:ring-indigo-200;
+@utility caption {
+  @apply text-caption text-muted;
 }
 @utility label {
-  @apply mb-1 block text-sm font-medium text-slate-700;
+  @apply mb-1 block text-body font-medium text-muted;
+}
+@utility error-text {
+  @apply text-body text-danger;
+}
+@utility link {
+  @apply text-accent hover:underline;
+}
+
+/* Layout */
+/* Buttons and links are pills with slightly smaller text, except in the team rail and the sidebar. */
+@utility square-buttons {
+  --button-radius: var(--radius-control);
+  .nav-item {
+    @apply text-body;
+  }
+}
+@utility page {
+  @apply p-4 sm:p-6;
+}
+@utility page-narrow {
+  @apply page mx-auto max-w-3xl;
 }
 @utility card {
-  @apply rounded-lg border border-slate-200 bg-white p-4 shadow-sm;
+  @apply rounded-panel border border-line bg-surface p-4;
+}
+@utility popover {
+  @apply rounded-panel border border-line bg-surface text-ink shadow-float;
+}
+@utility notice {
+  @apply rounded-control bg-accent-soft px-3 py-2 text-body text-accent-strong;
+}
+
+/* Controls. btn-sm and btn-icon only set variables, so they combine with any variant in any order. */
+@utility btn {
+  @apply inline-flex items-center justify-center gap-1 border border-transparent text-button font-medium transition-colors disabled:opacity-50;
+  border-radius: var(--button-radius, calc(infinity * 1px));
+  padding: var(--btn-padding, 0.3125rem 0.875rem);
+}
+@utility btn-sm {
+  --btn-padding: 0.125rem 0.5rem;
+}
+@utility btn-icon {
+  --btn-padding: 0.375rem;
+}
+@utility btn-primary {
+  @apply btn;
+  @apply bg-accent text-on-accent hover:bg-accent-hover;
+}
+@utility btn-secondary {
+  @apply btn;
+  @apply border-line-strong bg-surface text-ink hover:bg-hover;
+}
+@utility btn-danger {
+  @apply btn;
+  @apply border-danger bg-surface text-danger hover:bg-danger hover:text-white;
+}
+@utility btn-ghost {
+  @apply btn;
+  @apply text-muted hover:bg-hover hover:text-ink;
+}
+@utility input {
+  @apply w-full rounded-control border border-line-strong bg-surface px-3 py-2 text-body placeholder:text-muted;
+}
+
+/* Anything that can be selected: header and sidebar links, tabs and filters. The selected look comes
+   from the ARIA state, which NavLink sets by itself. */
+@utility nav-item {
+  @apply flex items-center gap-2 px-2 py-1 text-button text-muted transition-colors hover:bg-hover hover:text-ink;
+  border-radius: var(--button-radius, calc(infinity * 1px));
+  &[aria-current="page"],
+  &[aria-pressed="true"] {
+    @apply bg-accent-soft font-semibold text-accent-strong;
+  }
+}
+/* Full-width clickable row in a list or popover. */
+@utility row {
+  @apply block w-full px-3 py-2 text-left text-body hover:bg-hover;
+  outline-offset: -2px;
+}
+@utility badge {
+  @apply inline-flex shrink-0 items-center rounded-full border border-transparent px-2 text-caption font-medium;
+}
+@utility count {
+  @apply inline-flex min-w-5 shrink-0 items-center justify-center rounded-full bg-accent px-1.5 py-0.5 text-caption font-semibold text-on-accent;
 }

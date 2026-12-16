@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useState, type FormEvent } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { ApiError, api, unwrap } from "../api/client";
-import { ErrorPage, ErrorText, RoleBadge } from "../components/ui";
+import { ErrorPage, ErrorText, Hint, RoleBadge } from "../components/ui";
 import { keys, useTeams } from "../hooks/queries";
 
 export default function TeamsPage() {
@@ -40,36 +40,36 @@ export default function TeamsPage() {
   if (error) return <ErrorPage kind="server" onRetry={() => void refetch()} />;
 
   return (
-    <div className="mx-auto max-w-3xl p-4 sm:p-6">
-      {notice && <div className="mb-4 rounded-md bg-amber-100 px-4 py-2 text-sm text-amber-900">{notice}</div>}
-      <h1 className="mb-4 text-2xl font-bold">Your teams</h1>
-      {isLoading && <p className="text-slate-500">Loading…</p>}
-      {!isLoading && teams.length === 0 && <p className="mb-4 text-slate-600">You are not in a team yet. Create one or join with an invite code.</p>}
-      <ul className="mb-8 grid gap-3 sm:grid-cols-2">
+    <div className="page-narrow">
+      {notice && <div className="notice mb-4">{notice}</div>}
+      <h1 className="page-title mb-4">Your teams</h1>
+      {isLoading && <Hint />}
+      {!isLoading && teams.length === 0 && <Hint className="mb-4">You are not in a team yet. Create one or join with an invite code.</Hint>}
+      <ul className="mb-8 grid gap-4 sm:grid-cols-2">
         {teams.map((team) => (
           <li key={team.id}>
-            <Link to={`/teams/${team.id}`} className="card block hover:border-indigo-300">
-              <div className="flex items-center justify-between">
+            <Link to={`/teams/${team.id}`} className="card block hover:border-accent">
+              <div className="flex items-center justify-between gap-2">
                 <span className="font-semibold">{team.name}</span>
                 <RoleBadge role={team.myRole ?? "MEMBER"} />
               </div>
-              <span className="text-sm text-slate-500">{team.memberCount} members</span>
+              <span className="text-body text-muted">{team.memberCount} members</span>
             </Link>
           </li>
         ))}
       </ul>
       <div className="grid gap-4 sm:grid-cols-2">
         <form className="card" onSubmit={submit(create)}>
-          <h2 className="mb-2 font-semibold">Create team</h2>
-          <input className="input mb-2" placeholder="Team name" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} required />
+          <h2 className="section-title mb-3">Create team</h2>
+          <input className="input mb-3" placeholder="Team name" value={name} onChange={(e) => setName(e.target.value)} maxLength={64} required />
           <button className="btn-primary" disabled={create.isPending}>
             Create team
           </button>
           <ErrorText error={create.error} />
         </form>
         <form className="card" onSubmit={submit(join)}>
-          <h2 className="mb-2 font-semibold">Join team</h2>
-          <input className="input mb-2 uppercase" placeholder="K7Q2-M9XA" value={code} onChange={(e) => setCode(e.target.value)} required />
+          <h2 className="section-title mb-3">Join team</h2>
+          <input className="input mb-3 uppercase" placeholder="K7Q2-M9XA" value={code} onChange={(e) => setCode(e.target.value)} required />
           <button className="btn-primary" disabled={join.isPending}>
             Join team
           </button>

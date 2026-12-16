@@ -1,16 +1,24 @@
+import { Hash, Lock, X } from "lucide-react";
 import { useState, type InputHTMLAttributes, type ReactNode } from "react";
 import { Link } from "react-router-dom";
-import { ApiError, errorMessage } from "../api/client";
+import { ApiError, errorMessage, type TaskStatus } from "../api/client";
+import { initials, STATUS_LABELS } from "../lib/format";
+
+export function CloseButton({ label = "Close", className = "", onClick }: { label?: string; className?: string; onClick: () => void }) {
+  return (
+    <button type="button" className={`btn-ghost btn-icon shrink-0 ${className}`} onClick={onClick} aria-label={label}>
+      <X size={16} />
+    </button>
+  );
+}
 
 export function Modal({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   return (
-    <div className="fixed inset-0 z-40 flex items-center justify-center bg-slate-900/40 p-4" onClick={onClose}>
-      <div className="max-h-full w-full max-w-lg overflow-y-auto rounded-lg bg-white p-5 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
+    <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/40 p-4" onClick={onClose}>
+      <div className="max-h-full w-full max-w-lg overflow-y-auto popover p-4 sm:p-6" onClick={(e) => e.stopPropagation()} role="dialog" aria-label={title}>
         <div className="mb-4 flex items-center justify-between">
-          <h2 className="text-lg font-semibold">{title}</h2>
-          <button className="btn-ghost" onClick={onClose} aria-label="Close">
-            ✕
-          </button>
+          <h2 className="section-title">{title}</h2>
+          <CloseButton onClick={onClose} />
         </div>
         {children}
       </div>
@@ -18,26 +26,76 @@ export function Modal({ title, onClose, children }: { title: string; onClose: ()
   );
 }
 
-export function ErrorText({ error }: { error: unknown }) {
-  if (!error) return null;
-  return <p className="mt-2 text-sm text-red-600">{errorMessage(error)}</p>;
+/** Scrolling content area, for pages outside the team workspace. */
+export function ContentPanel({ children }: { children: ReactNode }) {
+  return <div className="h-full overflow-y-auto">{children}</div>;
 }
 
-export function Avatar({ name, online }: { name: string; online?: boolean }) {
-  const initials = name.trim().slice(0, 2).toUpperCase();
+export function ErrorText({ error }: { error: unknown }) {
+  if (!error) return null;
+  return <p className="error-text mt-2">{errorMessage(error)}</p>;
+}
+
+const AVATAR_COLORS = 8;
+
+/** The colour comes from the user id, so a person looks the same everywhere. */
+export function Avatar({ id, name }: { id?: number; name: string }) {
   return (
-    <span className="relative inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-indigo-100 text-xs font-semibold text-indigo-700">
-      {initials}
-      {online !== undefined && (
-        <span className={`absolute -bottom-0.5 -right-0.5 h-3 w-3 rounded-full border-2 border-white ${online ? "bg-emerald-500" : "bg-slate-300"}`} />
-      )}
+    <span
+      aria-hidden="true"
+      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-control text-caption font-semibold text-white"
+      style={{ backgroundColor: `var(--avatar-${(id ?? 0) % AVATAR_COLORS})` }}
+    >
+      {initials(name)}
     </span>
   );
 }
 
 export function RoleBadge({ role }: { role: string }) {
-  const colors: Record<string, string> = { OWNER: "bg-amber-100 text-amber-800", ADMIN: "bg-sky-100 text-sky-800", MEMBER: "bg-slate-100 text-slate-700" };
-  return <span className={`rounded px-1.5 py-0.5 text-xs font-medium ${colors[role] ?? colors.MEMBER}`}>{role.toLowerCase()}</span>;
+  const colors: Record<string, string> = { OWNER: "bg-accent text-on-accent", ADMIN: "bg-accent-soft text-accent-strong", MEMBER: "border-line-strong text-muted" };
+  return <span className={`badge ${colors[role] ?? colors.MEMBER}`}>{role.charAt(0) + role.slice(1).toLowerCase()}</span>;
+}
+
+/** Task status colours get darker as the work progresses. */
+export const STATUS_STYLES: Record<TaskStatus, string> = {
+  OPEN: "border-line-strong bg-surface text-muted",
+  IN_PROGRESS: "border-transparent bg-blue-50 text-blue-900",
+  PENDING_REVIEW: "border-transparent bg-blue-200 text-blue-900",
+  DONE: "border-transparent bg-accent text-on-accent",
+};
+
+export function StatusBadge({ status }: { status: TaskStatus }) {
+  return <span className={`inline-flex rounded-full border px-2 text-caption font-medium ${STATUS_STYLES[status]}`}>{STATUS_LABELS[status]}</span>;
+}
+
+export function ChannelIcon({ type }: { type?: string }) {
+  return type === "PRIVATE" ? <Lock size={16} className="shrink-0" aria-label="Private" /> : <Hash size={16} className="shrink-0" />;
+}
+
+/** Loading and empty-list text. */
+export function Hint({ className = "", children = "Loading…" }: { className?: string; children?: ReactNode }) {
+  return <p className={`text-body text-muted ${className}`}>{children}</p>;
+}
+
+export function InviteCode({ code }: { code: string }) {
+  return <code className="rounded-control border border-line px-3 py-1 text-center text-section font-semibold tracking-widest">{code.replace(/^(.{4})(?=[^-])/, "$1-")}</code>;
+}
+
+export function CopyButton({ text }: { text: string }) {
+  const [copied, setCopied] = useState(false);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <button type="button" className="btn-secondary" onClick={copy}>
+      {copied ? "Copied" : "Copy"}
+    </button>
+  );
 }
 
 export function Field({ label, children }: { label: string; children: ReactNode }) {
@@ -57,7 +115,7 @@ export function PasswordInput(props: Omit<InputHTMLAttributes<HTMLInputElement>,
       <input {...props} className="input pr-16" type={visible ? "text" : "password"} />
       <button
         type="button"
-        className="absolute inset-y-0 right-2 my-auto h-7 rounded px-2 text-xs text-slate-500 hover:bg-slate-100"
+        className="btn-ghost btn-sm absolute inset-y-0 right-2 my-auto h-7"
         onClick={(event) => {
           event.preventDefault();
           setVisible(!visible);
@@ -88,9 +146,9 @@ export function ErrorPage({ kind, title, onRetry }: { kind: ErrorKind; title?: s
   const content = ERROR_TEXT[kind];
   return (
     <div className="flex h-full min-h-[60vh] flex-col items-center justify-center gap-3 p-6 text-center">
-      <div className="text-6xl font-bold text-slate-300">{content.code}</div>
-      <h1 className="text-xl font-semibold">{title ?? content.title}</h1>
-      <p className="max-w-sm text-sm text-slate-500">{content.text}</p>
+      <div className="text-display font-bold text-accent">{content.code}</div>
+      <h1 className="page-title">{title ?? content.title}</h1>
+      <p className="max-w-sm text-body text-muted">{content.text}</p>
       <div className="mt-2 flex flex-col gap-2 sm:flex-row">
         {onRetry && (
           <button className="btn-primary" onClick={onRetry}>
