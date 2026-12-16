@@ -39,6 +39,8 @@ Atnaujinti kiekvieno merge metu. Formos – tiksliai pagal `Synq.yaml`.
 | Realus laikas | `GET /ws` (WebSocket: `workspace.select`, `heartbeat`, push kadrai) | R-05 |
 | Skaitymo žymeklis | `PUT /conversations/{id}/read-cursor` | R-08 |
 | Būsena | `GET /workspaces/{id}/presence`; vidiniai `PUT /internal/v1/sessions/{id}/heartbeat`, `DELETE /internal/v1/sessions/{id}` | R-09 |
+| Paieška | `GET /workspaces/{id}/search/messages` (tik skaitomi pokalbiai) | A-07 |
+| Pranešimai | `GET/PATCH /notifications`, `PATCH /notifications/{id}`; WS `notification.created` | A-08 |
 | Vidiniai | `POST /internal/v1/sessions/validate`, `GET /internal/v1/access`, `GET /internal/v1/workspaces/{id}/users/{userId}/channel-ids` | P-05, P-09 |
 | Vidiniai (Messaging) | `GET /internal/v1/conversations/{id}/access`, `GET /internal/v1/workspaces/{id}/users/{userId}/conversation-ids` | R-04 |
 | Dar nėra | rolių keitimas, narių šalinimas, `ownership-transfers` (P-07); gateway limitai 429/413/504 (P-04, 2 sav.) | |

@@ -39,6 +39,37 @@ public sealed class RealtimeTests(InfrastructureFixture infra) : IAsyncLifetime
     }
 
     [Fact]
+    public async Task Notification_created_goes_only_to_recipient_in_that_workspace()
+    {
+        var alice = await _host.UserAsync("Alice");
+        var bob = await _host.UserAsync("Bob");
+        var workspace = await _host.WorkspaceAsync(alice, bob);
+        var other = await _host.WorkspaceAsync(bob);
+        await using var bobWs = await _host.ConnectWsAsync(bob);
+        await bobWs.ReceiveAsync("session.ready");
+        await SelectAsync(bobWs, workspace);
+        await using var bobOtherWs = await _host.ConnectWsAsync(bob);
+        await bobOtherWs.ReceiveAsync("session.ready");
+        await SelectAsync(bobOtherWs, other);
+        await using var aliceWs = await _host.ConnectWsAsync(alice);
+        await aliceWs.ReceiveAsync("session.ready");
+        await SelectAsync(aliceWs, workspace);
+
+        var notification = new NotificationModel(Guid.NewGuid(), NotificationType.Mention, workspace, Guid.NewGuid(), Guid.NewGuid(),
+            new UserRef(alice, "Alice"), "hi @Bob", false, DateTime.UtcNow);
+        // aggregateId = gavėjas (taip publikuoja Notification servisas).
+        await DispatchAsync(EventTypes.NotificationCreated, bob, workspace, notification);
+
+        var frame = await bobWs.ReceiveAsync("notification.created");
+        var payload = frame.GetProperty("payload");
+        Assert.Equal(notification.Id, payload.GetProperty("id").GetGuid());
+        Assert.Equal("MENTION", payload.GetProperty("type").GetString());
+        Assert.Equal("hi @Bob", payload.GetProperty("preview").GetString());
+        await bobOtherWs.AssertNoFrameAsync("notification.created", TimeSpan.FromMilliseconds(300));
+        await aliceWs.AssertNoFrameAsync("notification.created", TimeSpan.FromMilliseconds(300));
+    }
+
+    [Fact]
     public async Task Session_ready_select_heartbeat_and_errors()
     {
         var alice = await _host.UserAsync("Alice");
