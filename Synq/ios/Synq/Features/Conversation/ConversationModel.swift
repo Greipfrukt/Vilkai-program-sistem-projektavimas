@@ -14,6 +14,7 @@ final class ConversationModel {
     struct Pending: Identifiable {
         let id: UUID
         let text: String
+        var parentId: UUID?
         var failed = false
     }
 
@@ -30,6 +31,14 @@ final class ConversationModel {
 
     // reakcijos, pasikeitusios po žinutės užkrovimo (Message laukai nekeičiami)
     private var reactionUpdates: [UUID: [Reaction]] = [:]
+
+    // atidaryta gija
+    private(set) var threadRootId: UUID?
+    private(set) var replies: [Message] = []
+    private(set) var repliesLoaded = false
+    // atsakymai, atėję po žinutės užkrovimo
+    private var replyCounts: [UUID: Int] = [:]
+    private var lastReplyAt: [UUID: Date] = [:]
 
     // didžiausias seq be tarpų, įskaitant gijų atsakymus
     private(set) var lastSeq: Int64 = 0
@@ -69,8 +78,16 @@ final class ConversationModel {
         }
     }
 
-    func send(_ text: String) async {
-        let item = Pending(id: UUID(), text: text)
+    var topPending: [Pending] {
+        pending.filter { $0.parentId == nil }
+    }
+
+    var threadPending: [Pending] {
+        pending.filter { $0.parentId != nil && $0.parentId == threadRootId }
+    }
+
+    func send(_ text: String, parentId: UUID? = nil) async {
+        let item = Pending(id: UUID(), text: text, parentId: parentId)
         pending.append(item)
         await deliver(item.id)
     }
@@ -85,7 +102,7 @@ final class ConversationModel {
         guard let item = pending.first(where: { $0.id == id }) else { return }
         do {
             // tas pats clientRequestId kartojant, serveris dublio nesukurs
-            let message = try await api.send(SendMessageRequest(clientRequestId: id, text: item.text), to: conversationId)
+            let message = try await api.send(SendMessageRequest(clientRequestId: id, text: item.text, parentMessageId: item.parentId), to: conversationId)
             apply(message)
         } catch {
             if let index = pending.firstIndex(where: { $0.id == id }) {
@@ -137,11 +154,72 @@ final class ConversationModel {
         }
     }
 
-    private func refresh(_ messageId: UUID) async {
-        guard let message = try? await api.message(messageId),
-              let index = messages.firstIndex(where: { $0.id == messageId }) else { return }
+    func replyCount(of message: Message) -> Int {
+        replyCounts[message.id] ?? message.replyCount
+    }
+
+    func openThread(_ rootId: UUID) async {
+        threadRootId = rootId
+        replies = []
+        repliesLoaded = false
+        var items: [Message] = []
+        var afterSeq: Int64?
+        do {
+            while true {
+                let slice = try await api.replies(to: rootId, afterSeq: afterSeq, limit: 100)
+                items += slice.items
+                guard slice.hasMore, let last = slice.items.last else { break }
+                afterSeq = last.seq
+            }
+        } catch {
+            notice = error.userMessage
+        }
+        guard threadRootId == rootId else { return }
+        // kol krovėm, galėjo ateiti nauji per WebSocket
+        for reply in replies where !items.contains(where: { $0.id == reply.id }) {
+            items.append(reply)
+        }
+        replies = items.sorted { $0.seq < $1.seq }
+        repliesLoaded = true
+    }
+
+    func closeThread() {
+        threadRootId = nil
+        replies = []
+        repliesLoaded = false
+    }
+
+    private func addReply(_ reply: Message) {
+        guard let parentId = reply.parentMessageId else { return }
+        if let root = messages.first(where: { $0.id == parentId }) {
+            // jau įskaičiuotas į replyCount, jei ne naujesnis už lastReplyAtUtc
+            let last = lastReplyAt[parentId] ?? root.lastReplyAtUtc
+            if last.map({ reply.createdAtUtc > $0 }) ?? true {
+                replyCounts[parentId] = replyCount(of: root) + 1
+                lastReplyAt[parentId] = reply.createdAtUtc
+            }
+        }
+        if parentId == threadRootId && !replies.contains(where: { $0.id == reply.id }) {
+            replies.append(reply)
+            replies.sort { $0.seq < $1.seq }
+        }
+    }
+
+    private func forgetUpdates(_ messageId: UUID) {
         reactionUpdates[messageId] = nil
-        messages[index] = message
+        replyCounts[messageId] = nil
+        lastReplyAt[messageId] = nil
+    }
+
+    private func refresh(_ messageId: UUID) async {
+        guard let message = try? await api.message(messageId) else { return }
+        forgetUpdates(messageId)
+        if let index = messages.firstIndex(where: { $0.id == messageId }) {
+            messages[index] = message
+        }
+        if let index = replies.firstIndex(where: { $0.id == messageId }) {
+            replies[index] = message
+        }
     }
 
     func apply(_ message: Message) {
@@ -150,8 +228,15 @@ final class ConversationModel {
 
         if let index = messages.firstIndex(where: { $0.id == message.id }) {
             if message.editVersion >= messages[index].editVersion {
-                reactionUpdates[message.id] = nil
+                forgetUpdates(message.id)
                 messages[index] = message
+            }
+            return
+        }
+        if let index = replies.firstIndex(where: { $0.id == message.id }) {
+            if message.editVersion >= replies[index].editVersion {
+                forgetUpdates(message.id)
+                replies[index] = message
             }
             return
         }
@@ -166,6 +251,8 @@ final class ConversationModel {
         lastSeq = message.seq
         if message.parentMessageId == nil {
             messages.append(message)
+        } else {
+            addReply(message)
         }
     }
 
@@ -212,7 +299,9 @@ final class ConversationModel {
                     for message in slice.items {
                         lastSeq = max(lastSeq, message.seq)
                         pending.removeAll { $0.id == message.clientRequestId }
-                        if message.parentMessageId == nil && !messages.contains(where: { $0.id == message.id }) {
+                        if message.parentMessageId != nil {
+                            addReply(message)
+                        } else if !messages.contains(where: { $0.id == message.id }) {
                             messages.append(message)
                         }
                     }
