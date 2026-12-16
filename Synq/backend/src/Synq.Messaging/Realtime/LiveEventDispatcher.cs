@@ -24,7 +24,7 @@ public sealed class LiveEventDispatcher(
     [
         EventTypes.MessageCreated, EventTypes.MessageUpdated, EventTypes.MessageDeleted, EventTypes.ReactionChanged,
         EventTypes.ReadCursorUpdated, EventTypes.ConversationCreated, EventTypes.ChannelUpdated,
-        EventTypes.WorkspaceMemberRemoved, EventTypes.ChannelParticipantRemoved,
+        EventTypes.WorkspaceMemberRemoved, EventTypes.ChannelParticipantRemoved, EventTypes.NotificationCreated,
     ];
 
     public static readonly IReadOnlyCollection<string> TransientEventTypes = [EventTypes.PresenceChanged];
@@ -50,6 +50,7 @@ public sealed class LiveEventDispatcher(
                 EventTypes.ConversationCreated => ConversationCreatedAsync(envelope.WorkspaceId, envelope.PayloadAs<ConversationCreated>()),
                 EventTypes.ChannelUpdated => ChannelUpdatedAsync(envelope.WorkspaceId, envelope.PayloadAs<ChannelUpdated>()),
                 EventTypes.PresenceChanged => PresenceChangedAsync(envelope.PayloadAs<PresenceChanged>()),
+                EventTypes.NotificationCreated => NotificationCreatedAsync(envelope),
                 EventTypes.WorkspaceMemberRemoved when envelope.WorkspaceId is { } workspaceId =>
                     revocation.WorkspaceMemberRemovedAsync(workspaceId, envelope.PayloadAs<MembershipChanged>()),
                 EventTypes.ChannelParticipantRemoved => revocation.ChannelParticipantRemovedAsync(envelope.PayloadAs<ChannelParticipantChanged>()),
@@ -77,6 +78,14 @@ public sealed class LiveEventDispatcher(
     private Task PresenceChangedAsync(PresenceChanged presence) =>
         BroadcastAsync(registry.InWorkspaces(presence.WorkspaceIds), FrameTypes.PresenceChanged,
             new PresenceDto(presence.UserId, presence.Status, presence.LastSeenAtUtc));
+
+    /// <summary>
+    /// A-08: pranešimas tik gavėjo prisijungimams, pasirinkusiems pranešimo workspace.
+    /// Gavėjas – vokų <c>aggregateId</c> (Notification servisas jį taip nustato; Notification payload'e gavėjo lauko nėra).
+    /// </summary>
+    private Task NotificationCreatedAsync(EventEnvelope envelope) =>
+        BroadcastAsync(registry.OfUser(envelope.AggregateId).Where(c => c.WorkspaceId is not null && c.WorkspaceId == envelope.WorkspaceId),
+            FrameTypes.NotificationCreated, envelope.Payload);
 
     private bool MarkSeen(Guid eventId)
     {
