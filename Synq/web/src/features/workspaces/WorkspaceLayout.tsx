@@ -9,6 +9,7 @@ import { AppLayout, Page } from '../../layout/AppLayout'
 import { useRealtimeWorkspace } from '../../realtime/realtimeContext'
 import { UserMenu } from '../auth/UserMenu'
 import { ChannelSidebarSection } from '../channels/ChannelSidebarSection'
+import { useLiveChannels } from '../channels/useLiveChannels'
 import { ConversationSidebarSection } from '../conversation/ConversationSidebarSection'
 import { useLiveMessages } from '../conversation/useLiveMessages'
 import { useLivePresence } from '../presence/queries'
@@ -53,6 +54,7 @@ export function WorkspaceLayout() {
   const queryClient = useQueryClient()
   useRealtimeWorkspace(workspaceId)
   useLiveMessages(workspaceId)
+  useLiveChannels(workspaceId)
   useLivePresence(workspaceId)
   useLiveNotifications()
   const accessRevoked = useAccessRevoked(workspaceId)
