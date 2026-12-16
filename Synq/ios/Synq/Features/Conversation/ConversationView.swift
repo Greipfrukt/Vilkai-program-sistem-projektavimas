@@ -21,6 +21,7 @@ struct ConversationView: View {
 
     @State private var model: ConversationModel
     @State private var editing: Message?
+    @State private var thread: Message?
     @State private var subscription: UUID?
 
     init(
@@ -41,15 +42,18 @@ struct ConversationView: View {
     var body: some View {
         Group {
             if model.loaded {
-                MessageList(model: model, rights: rights) { message in
-                    editing = message
-                }
+                MessageList(
+                    model: model,
+                    rights: rights,
+                    onEdit: { editing = $0 },
+                    onOpenThread: { thread = $0 }
+                )
             } else {
                 ProgressView()
             }
         }
         .overlay {
-            if model.loaded && model.messages.isEmpty && model.pending.isEmpty {
+            if model.loaded && model.messages.isEmpty && model.topPending.isEmpty {
                 ContentUnavailableView("No messages yet", systemImage: "bubble.left.and.bubble.right")
             }
         }
@@ -64,6 +68,9 @@ struct ConversationView: View {
             } else {
                 MessageComposer(model: model, placeholder: placeholder, editing: $editing)
             }
+        }
+        .sheet(item: $thread) { root in
+            ThreadView(model: model, rootId: root.id, rights: rights, readOnlyReason: readOnlyReason)
         }
         .alert(
             "Something went wrong",

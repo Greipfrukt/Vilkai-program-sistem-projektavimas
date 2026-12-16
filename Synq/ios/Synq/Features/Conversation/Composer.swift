@@ -57,6 +57,7 @@ struct MessageComposer: View {
     let model: ConversationModel
     let placeholder: String
     @Binding var editing: Message?
+    var parentId: UUID?
 
     @State private var draft = ""
 
@@ -93,7 +94,7 @@ struct MessageComposer: View {
         let text = draft.trimmed
         guard let message = editing else {
             draft = ""
-            Task { await model.send(text) }
+            Task { await model.send(text, parentId: parentId) }
             return
         }
         Task {
