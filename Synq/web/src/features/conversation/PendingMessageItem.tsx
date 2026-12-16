@@ -1,5 +1,6 @@
 import { Avatar } from '../../components/Avatar'
 import { Button } from '../../components/Button'
+import { Icon } from '../../components/Icon'
 import type { OutboxEntry } from '../../realtime/outbox'
 import { MessageText } from './MessageText'
 
@@ -21,19 +22,22 @@ export function PendingMessageItem({ entry, senderId, senderName, names, onRetry
         <div className="message__header">
           <span className="message__sender">{senderName}</span>
           <span className="message__status" role="status">
-            {failed ? 'Not sent' : 'Sending…'}
+            {failed && <Icon name="alert" />}
+            {failed ? 'Not sent' : entry.waiting ? 'Waiting for connection' : 'Sending…'}
           </span>
         </div>
         <p className="message__text">
           <MessageText text={entry.request.text} names={names} myUserId={senderId} />
         </p>
-        {failed && (
+        {(failed || entry.waiting) && (
           <div className="message__actions">
-            <Button variant="ghost" size="sm" onClick={onRetry}>
-              Retry
-            </Button>
-            <Button variant="ghost" size="sm" onClick={onDiscard}>
-              Discard
+            {failed && (
+              <Button variant="secondary" size="sm" onClick={onRetry}>
+                Retry
+              </Button>
+            )}
+            <Button variant="secondary" size="sm" onClick={onDiscard}>
+              Delete
             </Button>
           </div>
         )}

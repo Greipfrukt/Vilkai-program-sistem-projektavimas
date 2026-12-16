@@ -125,6 +125,38 @@ describe('SendQueue', () => {
     expect(outbox.list(A)[0].status).toBe('failed')
   })
 
+  it('keeps trying while offline and sends in order once the connection is back', async () => {
+    let offline = true
+    const { outbox, queue, delivered } = setup(async (entry) => {
+      if (offline) throw new ApiError(0)
+      return sent(entry)
+    })
+    outbox.enqueue(A, { text: 'first' })
+    outbox.enqueue(A, { text: 'second' })
+    queue.kick()
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(outbox.list(A).map((e) => e.status)).toEqual(['pending', 'pending'])
+    expect(outbox.list(A)[0].waiting).toBe(true)
+    offline = false
+    queue.kick()
+    await flush()
+    expect(delivered).toEqual(['first', 'second'])
+    expect(vi.getTimerCount()).toBe(0)
+  })
+
+  it('still allows every server attempt after being offline', async () => {
+    let calls = 0
+    const { outbox, queue } = setup(async () => {
+      calls++
+      throw new ApiError(calls <= 5 ? 0 : 503)
+    })
+    outbox.enqueue(A, { text: 'hi' })
+    queue.kick()
+    await vi.advanceTimersByTimeAsync(120_000)
+    expect(calls).toBe(5 + MAX_AUTO_ATTEMPTS)
+    expect(outbox.list(A)[0]).toMatchObject({ status: 'failed', waiting: false })
+  })
+
   it('keeps later messages waiting while an earlier one is being retried', async () => {
     let fail = true
     const { outbox, queue, delivered } = setup(async (entry) => {

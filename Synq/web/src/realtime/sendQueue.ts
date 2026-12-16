@@ -13,6 +13,10 @@ export function isRetryable(error: unknown): boolean {
   return error.status === 0 || error.status === 429 || error.status >= 500
 }
 
+export function isOffline(error: unknown): boolean {
+  return error instanceof ApiError && error.status === 0
+}
+
 export function retryDelay(error: unknown, attempts: number, random?: () => number): number {
   if (error instanceof ApiError && error.retryAfterSeconds) {
     return error.retryAfterSeconds * 1000
@@ -30,6 +34,7 @@ export type SendQueueOptions = {
 export class SendQueue {
   private readonly options: SendQueueOptions
   private running = false
+  private offlineAttempts = 0
   private retryTimer: ReturnType<typeof setTimeout> | null = null
 
   constructor(options: SendQueueOptions) {
@@ -55,16 +60,21 @@ export class SendQueue {
         const id = entry.request.clientRequestId
         try {
           const message = await send(entry)
+          this.offlineAttempts = 0
           outbox.ack(id)
           onSent(entry, message)
         } catch (error) {
+          if (isOffline(error)) {
+            this.offlineAttempts += 1
+            outbox.waitForConnection(id)
+            this.kickAfter(retryDelay(error, this.offlineAttempts, random))
+            return
+          }
+          this.offlineAttempts = 0
           const retry = isRetryable(error) && entry.attempts < MAX_AUTO_ATTEMPTS
           outbox.fail(id, retry)
           if (retry) {
-            this.retryTimer = setTimeout(() => {
-              this.retryTimer = null
-              this.kick()
-            }, retryDelay(error, entry.attempts, random))
+            this.kickAfter(retryDelay(error, entry.attempts, random))
             return
           }
         }
@@ -72,5 +82,12 @@ export class SendQueue {
     } finally {
       this.running = false
     }
+  }
+
+  private kickAfter(ms: number): void {
+    this.retryTimer = setTimeout(() => {
+      this.retryTimer = null
+      this.kick()
+    }, ms)
   }
 }

@@ -1,15 +1,19 @@
 import { useQueryClient } from '@tanstack/react-query'
 import { useEffect, useState, type ReactNode } from 'react'
-import { Link, NavLink, Outlet, useParams } from 'react-router-dom'
+import { Link, NavLink, Outlet, useMatch, useParams } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import { Button } from '../../components/Button'
 import { EmptyState } from '../../components/EmptyState'
 import { LoadingScreen } from '../../components/Spinner'
+import { AccessCard } from '../../layout/AccessCard'
 import { AppLayout, Page } from '../../layout/AppLayout'
+import { SidebarSkeleton } from '../../layout/NavSkeleton'
 import { useRealtimeWorkspace } from '../../realtime/realtimeContext'
 import { UserMenu } from '../auth/UserMenu'
 import { ChannelSidebarSection } from '../channels/ChannelSidebarSection'
+import { useLiveChannels } from '../channels/useLiveChannels'
 import { ConversationSidebarSection } from '../conversation/ConversationSidebarSection'
+import { ConversationPageSkeleton } from '../conversation/ConversationSkeleton'
 import { useLiveMessages } from '../conversation/useLiveMessages'
 import { useLivePresence } from '../presence/queries'
 import { MyInvitationsList } from '../invitations/MyInvitations'
@@ -50,9 +54,12 @@ export function Shell({ sidebar, children }: { sidebar?: ReactNode; children: Re
 export function WorkspaceLayout() {
   const { workspaceId = '' } = useParams()
   const { data: workspace, error, isPending } = useWorkspace(workspaceId)
+  const onChannel = useMatch('/w/:workspaceId/c/:channelId')
+  const onConversation = useMatch('/w/:workspaceId/d/:conversationId')
   const queryClient = useQueryClient()
   useRealtimeWorkspace(workspaceId)
   useLiveMessages(workspaceId)
+  useLiveChannels(workspaceId)
   useLivePresence(workspaceId)
   useLiveNotifications()
   const accessRevoked = useAccessRevoked(workspaceId)
@@ -69,26 +76,38 @@ export function WorkspaceLayout() {
 
   if (isPending) {
     return (
-      <Shell>
-        <LoadingScreen label="Loading workspace…" />
+      <Shell sidebar={<SidebarSkeleton label="Loading workspace…" />}>
+        {onChannel || onConversation ? (
+          <ConversationPageSkeleton label="Loading conversation…" />
+        ) : (
+          <LoadingScreen label="Loading page…" />
+        )}
       </Shell>
     )
   }
 
   if (!workspace) {
-    const notFound = error instanceof ApiError && (error.status === 404 || error.status === 403)
+    if (error instanceof ApiError && (error.status === 404 || error.status === 403)) {
+      return (
+        <Shell>
+          <AccessCard title="You don’t have access to this workspace" to="/" action="Go to my workspaces">
+            It doesn’t exist or you’re no longer a member.
+          </AccessCard>
+        </Shell>
+      )
+    }
     return (
       <Shell>
         <Page title="Workspace">
           <EmptyState
-            title={notFound ? 'Workspace not found' : 'Could not load workspace'}
+            title="Could not load workspace"
             action={
               <Link to="/" className="btn btn--secondary">
                 Go to my workspaces
               </Link>
             }
           >
-            {notFound ? 'It does not exist or you are no longer a member.' : 'Check your connection and try again.'}
+            Check your connection and try again.
           </EmptyState>
         </Page>
       </Shell>

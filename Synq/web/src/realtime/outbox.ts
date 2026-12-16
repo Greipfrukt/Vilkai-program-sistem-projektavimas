@@ -9,6 +9,7 @@ export type OutboxEntry = {
   request: SendMessageRequest
   status: OutboxStatus
   attempts: number
+  waiting?: boolean
 }
 
 export class Outbox {
@@ -54,6 +55,7 @@ export class Outbox {
 
   ack(clientRequestId: string): void {
     if (this.entries.delete(clientRequestId)) {
+      this.setWaiting(false)
       this.changed()
     }
   }
@@ -62,6 +64,17 @@ export class Outbox {
     const entry = this.entries.get(clientRequestId)
     if (entry) {
       entry.status = retryable ? 'pending' : 'failed'
+      this.setWaiting(false)
+      this.changed()
+    }
+  }
+
+  waitForConnection(clientRequestId: string): void {
+    const entry = this.entries.get(clientRequestId)
+    if (entry) {
+      entry.status = 'pending'
+      entry.attempts = Math.max(entry.attempts - 1, 0)
+      this.setWaiting(true)
       this.changed()
     }
   }
@@ -103,6 +116,12 @@ export class Outbox {
 
   list(conversationId: string): OutboxEntry[] {
     return [...this.entries.values()].filter((e) => e.conversationId === conversationId).map((e) => ({ ...e }))
+  }
+
+  private setWaiting(waiting: boolean): void {
+    for (const entry of this.entries.values()) {
+      entry.waiting = waiting && entry.status !== 'failed'
+    }
   }
 
   private changed(): void {

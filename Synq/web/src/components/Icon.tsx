@@ -59,6 +59,13 @@ const PATHS = {
       <path d="M12 5v14" />
     </>
   ),
+  alert: (
+    <>
+      <circle cx="12" cy="12" r="10" />
+      <path d="M12 8v4" />
+      <path d="M12 16h.01" />
+    </>
+  ),
   x: (
     <>
       <path d="M18 6 6 18" />

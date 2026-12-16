@@ -1,9 +1,10 @@
 import { Link, useOutletContext, useParams } from 'react-router-dom'
 import { ApiError } from '../../api/client'
 import { EmptyState } from '../../components/EmptyState'
-import { LoadingScreen } from '../../components/Spinner'
+import { AccessCard } from '../../layout/AccessCard'
 import { Page } from '../../layout/AppLayout'
 import type { WorkspaceOutletContext } from '../workspaces/WorkspaceLayout'
+import { ConversationPageSkeleton } from './ConversationSkeleton'
 import { ConversationView } from './ConversationView'
 import { useConversation } from './queries'
 
@@ -12,21 +13,27 @@ export function DirectConversationPage() {
   const { conversationId = '' } = useParams()
   const { data: conversation, error, isPending } = useConversation(workspace.id, conversationId)
 
-  if (isPending) return <LoadingScreen label="Loading conversation…" />
+  if (isPending) return <ConversationPageSkeleton label="Loading conversation…" />
 
   if (!conversation) {
-    const hidden = error instanceof ApiError && (error.status === 404 || error.status === 403)
+    if (error instanceof ApiError && (error.status === 404 || error.status === 403)) {
+      return (
+        <AccessCard title="You don’t have access" to={`/w/${workspace.id}`} action="Back to my channels">
+          This conversation doesn’t exist or you’re not part of it.
+        </AccessCard>
+      )
+    }
     return (
       <Page title="Conversation">
         <EmptyState
-          title={hidden ? 'Conversation not found' : 'Could not load conversation'}
+          title="Could not load conversation"
           action={
             <Link to={`/w/${workspace.id}`} className="btn btn--secondary">
               Back to workspace
             </Link>
           }
         >
-          {hidden ? 'It does not exist or you are not a participant.' : 'Check your connection and try again.'}
+          Check your connection and try again.
         </EmptyState>
       </Page>
     )

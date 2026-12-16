@@ -40,6 +40,20 @@
   background: var(--c-surface);
 }
 
+.message--skeleton:hover {
+  background: none;
+}
+
+.message--skeleton > .skeleton {
+  border-radius: 50%;
+}
+
+.message--skeleton .message__main {
+  display: grid;
+  align-content: center;
+  gap: 8px;
+}
+
 .message__main {
   flex: 1;
   min-width: 0;
@@ -87,6 +101,19 @@
   border-color: var(--c-focus);
 }
 
+.composer--disabled {
+  background: var(--c-surface);
+}
+
+.composer__input:disabled {
+  resize: none;
+  cursor: not-allowed;
+}
+
+.composer__footer--end {
+  justify-content: flex-end;
+}
+
 .composer__input {
   width: 100%;
   min-height: 24px;
@@ -127,11 +154,20 @@
   color: var(--c-text-muted);
 }
 
+.message--failed {
+  margin: 4px 0;
+  box-shadow: inset 0 0 0 1px var(--c-danger);
+}
+
 .message--failed .message__text {
   color: var(--c-text);
 }
 
 .message__status {
+  display: inline-flex;
+  align-items: center;
+  align-self: center;
+  gap: 4px;
   color: var(--c-text-muted);
   font-size: 12px;
 }
@@ -143,8 +179,8 @@
 
 .message__actions {
   display: flex;
-  gap: 4px;
-  margin-top: 4px;
+  gap: 8px;
+  margin: 8px 0 4px;
 }
 
 .picked {

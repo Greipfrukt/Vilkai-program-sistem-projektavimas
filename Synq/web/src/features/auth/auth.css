@@ -21,6 +21,11 @@
   line-height: 1.25;
 }
 
+.auth-card__text {
+  margin: 0 0 24px;
+  color: var(--c-text-muted);
+}
+
 .auth-form {
   display: flex;
   flex-direction: column;

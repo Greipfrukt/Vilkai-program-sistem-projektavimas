@@ -229,6 +229,18 @@
   }
 }
 
+.skeleton {
+  display: block;
+  flex: none;
+  max-width: 100%;
+  border-radius: 4px;
+  background: var(--c-surface-2);
+}
+
+.sidebar .skeleton {
+  background: var(--c-border);
+}
+
 /* Avatar */
 .avatar {
   position: relative;

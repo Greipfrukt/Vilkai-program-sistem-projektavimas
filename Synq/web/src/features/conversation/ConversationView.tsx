@@ -2,10 +2,12 @@ import { useEffect, useState } from 'react'
 import { errorMessage } from '../../api/client'
 import { Button } from '../../components/Button'
 import { Alert, EmptyState } from '../../components/EmptyState'
-import { LoadingScreen, Spinner } from '../../components/Spinner'
+import { Spinner } from '../../components/Spinner'
 import { useCurrentUser } from '../auth/authContext'
 import { useChatScroll } from './chatScroll'
 import { Composer } from './Composer'
+import { ConversationSkeleton } from './ConversationSkeleton'
+import { DisabledComposer } from './DisabledComposer'
 import { setActiveConversation } from './conversations'
 import type { Message } from './history'
 import type { MessageActions } from './MessageItem'
@@ -24,6 +26,7 @@ type Props = {
   canWrite: boolean
   canModerate?: boolean
   composerPlaceholder: string
+  readOnlyText?: string
 }
 
 const NO_MESSAGES: Message[] = []
@@ -34,6 +37,7 @@ export function ConversationView({
   canWrite,
   canModerate = false,
   composerPlaceholder,
+  readOnlyText,
 }: Props) {
   const history = useMessageHistory(workspaceId, conversationId)
   const outbox = useOutbox(conversationId)
@@ -77,7 +81,9 @@ export function ConversationView({
   }
 
   if (history.isPending) {
-    return <LoadingScreen label="Loading messages…" />
+    return (
+      <ConversationSkeleton label="Loading messages…" composerText={canWrite ? undefined : (readOnlyText ?? null)} />
+    )
   }
 
   if (history.isError && messages.length === 0) {
@@ -140,6 +146,7 @@ export function ConversationView({
             onSend={(text) => outbox.send(text)}
           />
         )}
+        {!canWrite && readOnlyText && <DisabledComposer text={readOnlyText} />}
       </div>
       {threadRoot && (
         <ThreadPanel
