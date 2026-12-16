@@ -34,9 +34,10 @@ public sealed class SearchConsumer(
 /// <item><c>channel.created</c> / <c>channel.updated</c> / <c>conversation.created</c> → pokalbio tipas, vardas, DIRECT/GROUP dalyviai;</item>
 /// <item><c>user.profile-updated</c> → vardai (tik didesnis profileVersion). Projekcijoje nesančius vardus (vartotojas užsiregistravo
 /// anksčiau nei atsirado search.events) paklausia Auth per <see cref="IUserDirectory"/> ir įrašo su profileVersion 0.</item>
+/// <item>žinutė pokalbyje, kurio projekcijoje nėra → pokalbis paklausiamas Messaging siuntėjo vardu (<see cref="ConversationLookup"/>).</item>
 /// </list>
 /// </summary>
-public sealed class Indexer(IUserDirectory directory)
+public sealed class Indexer(IUserDirectory directory, ConversationLookup conversations)
 {
     public static readonly IReadOnlyCollection<string> EventTypes =
     [
@@ -68,6 +69,9 @@ public sealed class Indexer(IUserDirectory directory)
         if (await db.Messages.AnyAsync(m => m.Id == message.Id, ct))
             return;
         await RememberAsync(db, message.Sender.UserId, message.Sender.DisplayName, ct);
+        if (!db.Conversations.Local.Any(c => c.Id == message.ConversationId)
+            && !await db.Conversations.AnyAsync(c => c.Id == message.ConversationId, ct))
+            await conversations.LearnAsync(db, message.ConversationId, message.Sender.UserId, ct);
 
         db.Messages.Add(new IndexedMessage
         {
@@ -176,10 +180,11 @@ public sealed class Indexer(IUserDirectory directory)
     }
 
     /// <summary>Siuntėjo vardas iš paties įvykio, jei projekcijoje jo dar nėra.</summary>
-    private static async Task RememberAsync(SearchDbContext db, Guid userId, string displayName, CancellationToken ct)
+    /// <remarks>Pirmiausia Auth (vardų šaltinis): Messaging projekcija pati gali vardo nežinoti ir atsiųsti „Unknown user“.</remarks>
+    private async Task RememberAsync(SearchDbContext db, Guid userId, string displayName, CancellationToken ct)
     {
-        if (db.Users.Local.Any(u => u.UserId == userId) || await db.Users.AnyAsync(u => u.UserId == userId, ct))
-            return;
-        db.Users.Add(new SearchUser { UserId = userId, DisplayName = displayName, ProfileVersion = 0 });
+        var names = await NamesAsync(db, [userId], userId, ct);
+        if (!names.ContainsKey(userId))
+            db.Users.Add(new SearchUser { UserId = userId, DisplayName = displayName, ProfileVersion = 0 });
     }
 }

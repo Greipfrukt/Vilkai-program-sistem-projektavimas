@@ -43,7 +43,7 @@ public static class SearchEndpoints
         app.MapGet("/api/v1/workspaces/{workspaceId:guid}/search/messages", Search);
 
     private static async Task<IResult> Search(
-        Guid workspaceId, HttpContext http, SearchDbContext db, IAccessFilter access,
+        Guid workspaceId, HttpContext http, SearchDbContext db, IAccessFilter access, ConversationLookup lookup,
         string? q, Guid? conversationId, Guid? senderId, string? fromUtc, string? toUtc, int? offset, int? limit, string? sort,
         CancellationToken ct)
     {
@@ -90,17 +90,18 @@ public static class SearchEndpoints
             : messages.OrderByDescending(m => m.CreatedAtUtc).ThenBy(m => m.Id);
         var rows = await ordered.Skip(page.Offset).Take(page.Limit).ToListAsync(ct);
 
-        var hits = await ToHitsAsync(db, rows, terms, me, ct);
+        var hits = await ToHitsAsync(db, lookup, rows, terms, me, ct);
         return Results.Ok(new Page<SearchHitDto>(hits, total, page.Offset, page.Limit));
     }
 
     private static async Task<IReadOnlyList<SearchHitDto>> ToHitsAsync(
-        SearchDbContext db, List<IndexedMessage> rows, IReadOnlyList<string> terms, Guid viewerId, CancellationToken ct)
+        SearchDbContext db, ConversationLookup lookup, List<IndexedMessage> rows, IReadOnlyList<string> terms, Guid viewerId, CancellationToken ct)
     {
         if (rows.Count == 0)
             return [];
 
         var conversationIds = rows.Select(r => r.ConversationId).Distinct().ToList();
+        await LearnMissingAsync(db, lookup, conversationIds, viewerId, ct);
         var conversations = await db.Conversations.AsNoTracking()
             .Where(c => conversationIds.Contains(c.Id)).ToDictionaryAsync(c => c.Id, ct);
         var participants = await db.Participants.AsNoTracking()
@@ -123,6 +124,30 @@ public static class SearchEndpoints
                 new UserRef(row.SenderId, names.GetValueOrDefault(row.SenderId, row.SenderName)),
                 snippet, highlights, row.CreatedAtUtc);
         }).ToList();
+    }
+
+    /// <summary>
+    /// Pokalbiai, kurių vis dar nėra projekcijoje (pvz. indeksuojant Messaging buvo nepasiekiamas), paklausiami žiūrovo vardu ir
+    /// įrašomi – kitaip DM rezultatas būtų rodomas kaip CHANNEL tuščiu pavadinimu. Nepavyko → lieka atsarginė reikšmė.
+    /// </summary>
+    private static async Task LearnMissingAsync(
+        SearchDbContext db, ConversationLookup lookup, IReadOnlyList<Guid> conversationIds, Guid viewerId, CancellationToken ct)
+    {
+        var known = await db.Conversations.AsNoTracking().Where(c => conversationIds.Contains(c.Id)).Select(c => c.Id).ToListAsync(ct);
+        var learned = false;
+        foreach (var id in conversationIds.Except(known))
+            learned |= await lookup.LearnAsync(db, id, viewerId, ct) is not null;
+        if (!learned)
+            return;
+        try
+        {
+            await db.SaveChangesAsync(ct);
+        }
+        catch (DbUpdateException)
+        {
+            // Tą patį pokalbį tuo metu įrašė vartotojas ar kita užklausa – duomenys jau yra.
+            db.ChangeTracker.Clear();
+        }
     }
 
     /// <summary>Kaip Messaging <c>ConversationViews.NameFor</c>: kitų dalyvių vardai abėcėlės tvarka per „, “; jei kitų nėra – visi.</summary>

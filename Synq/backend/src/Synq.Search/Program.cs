@@ -16,11 +16,14 @@ builder.Services.AddSynqDbContext<SearchDbContext>(config, SearchDbContext.Schem
 builder.Services.AddSynqRabbitMq(config, "search");
 builder.Services.AddEventConsumer<SearchConsumer>(config);
 builder.Services.AddScoped<Indexer>();
+builder.Services.AddScoped<ConversationLookup>();
 
 builder.Services.AddSynqInternalClient(AccessFilter.WorkspaceClient, config["Services:Workspace"] ?? "http://workspace:8080");
 // Adresai imami iš Services:Messaging (žr. AccessFilter); bazinis – tik kad klientas būtų sukonfigūruotas.
+// Tą patį „messaging“ klientą naudoja ir MessagingConversationDirectory.
 builder.Services.AddSynqInternalClient(AccessFilter.MessagingClient, "http://messaging-1:8080");
 builder.Services.AddSingleton<IAccessFilter, AccessFilter>();
+builder.Services.AddSingleton<IConversationDirectory, MessagingConversationDirectory>();
 builder.Services.AddSynqInternalClient(AuthUserDirectory.ClientName, config["Services:Auth"] ?? "http://auth:8080");
 builder.Services.AddSingleton<IUserDirectory, AuthUserDirectory>();
 

@@ -50,10 +50,12 @@ public sealed class SearchHost : IAsyncDisposable
     public SearchHost(InfrastructureFixture infra)
     {
         _root = new ServiceFactory<Program>(infra);
-        Factory = _root.WithWebHostBuilder(b => b.ConfigureTestServices(s => { s.AddSingleton<IAccessFilter>(Access); s.AddSingleton<Synq.Common.Http.IUserDirectory>(Directory); }));
+        Factory = _root.WithWebHostBuilder(b => b.ConfigureTestServices(s => { s.AddSingleton<IAccessFilter>(Access); s.AddSingleton<Synq.Common.Http.IUserDirectory>(Directory);
+            s.AddSingleton<Synq.Common.Http.IConversationDirectory>(Conversations); }));
     }
 
     public WebApplicationFactory<Program> Factory { get; }
+    public FakeConversationDirectory Conversations { get; } = new();
     public FakeUserDirectory Directory { get; } = new();
     public FakeAccessFilter Access { get; } = new();
 

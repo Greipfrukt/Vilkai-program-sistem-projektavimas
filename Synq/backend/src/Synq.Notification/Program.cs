@@ -22,6 +22,9 @@ builder.Services.AddSynqInternalClient(WorkspaceChannelAccess.ClientName, config
 builder.Services.AddSingleton<IChannelAccess, WorkspaceChannelAccess>();
 builder.Services.AddSynqInternalClient(AuthUserDirectory.ClientName, config["Services:Auth"] ?? "http://auth:8080");
 builder.Services.AddSingleton<IUserDirectory, AuthUserDirectory>();
+// Adresai imami iš Services:Messaging (žr. MessagingConversationDirectory); bazinis – tik kad klientas būtų sukonfigūruotas.
+builder.Services.AddSynqInternalClient(MessagingConversationDirectory.ClientName, "http://messaging-1:8080");
+builder.Services.AddSingleton<IConversationDirectory, MessagingConversationDirectory>();
 
 builder.Services.AddHealthChecks().AddPostgresCheck(config).AddRabbitMqCheck();
 

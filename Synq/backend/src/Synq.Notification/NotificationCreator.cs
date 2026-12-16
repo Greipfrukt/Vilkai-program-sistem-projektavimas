@@ -38,10 +38,11 @@ public sealed class NotificationConsumer(
 /// <item>unikalus (recipient, sourceEventId); kiekvienas naujas pranešimas → <c>notification.created</c> per outbox
 /// (aggregateId = gavėjo id, kad Messaging žinotų, kuriam vartotojui siųsti kadrą);</item>
 /// <item><c>message.deleted</c> → tos žinutės pranešimai ištrinami; <c>workspace.member-removed</c> → nario pranešimai tame workspace ištrinami;</item>
-/// <item><c>conversation.created</c> → pokalbio tipas; <c>user.profile-updated</c> → vardai peržiūrai.</item>
+/// <item><c>conversation.created</c> → pokalbio tipas (nežinomas – klausiama Messaging); <c>user.profile-updated</c> → vardai peržiūrai.</item>
 /// </list>
 /// </summary>
-public sealed class NotificationCreator(OutboxWriter outbox, IChannelAccess access, IUserDirectory directory, TimeProvider time)
+public sealed class NotificationCreator(
+    OutboxWriter outbox, IChannelAccess access, IUserDirectory directory, IConversationDirectory conversations, TimeProvider time)
 {
     public const int PreviewLength = 100;
 
@@ -74,7 +75,7 @@ public sealed class NotificationCreator(OutboxWriter outbox, IChannelAccess acce
 
         var senderId = message.Sender.UserId;
         var participants = message.ParticipantUserIds.ToHashSet();
-        var type = await db.Conversations.Where(c => c.Id == message.ConversationId).Select(c => (ConversationType?)c.Type).FirstOrDefaultAsync(ct);
+        var type = await ConversationTypeAsync(db, message.ConversationId, senderId, ct);
         var isDirect = type is ConversationType.Direct or ConversationType.Group;
 
         var recipients = new Dictionary<Guid, NotificationType>();
@@ -121,6 +122,22 @@ public sealed class NotificationCreator(OutboxWriter outbox, IChannelAccess acce
             db.Notifications.Add(record);
             outbox.Enqueue(db, Common.Events.EventTypes.NotificationCreated, recipientId, workspaceId, ToModel(record));
         }
+    }
+
+    /// <summary>
+    /// Tipas iš conversation.created projekcijos. Pokalbiams, sukurtiems anksčiau nei atsirado notification.events (arba kurių įvykis
+    /// prarastas), paklausiama Messaging siuntėjo vardu ir tipas įsimenamas. Messaging nepasiekiamas → išimtis, DurableConsumer įvykį
+    /// pakartos – kitaip DM pranešimas būtų tyliai prarastas. Messaging nerado → laikoma kanalu (be DIRECT_MESSAGE).
+    /// </summary>
+    private async Task<ConversationType?> ConversationTypeAsync(NotificationDbContext db, Guid conversationId, Guid senderId, CancellationToken ct)
+    {
+        var known = await db.Conversations.Where(c => c.Id == conversationId).Select(c => (ConversationType?)c.Type).FirstOrDefaultAsync(ct);
+        if (known is not null)
+            return known;
+        if (await conversations.GetAsync(conversationId, senderId, ct) is not { } info)
+            return null;
+        db.Conversations.Add(new KnownConversation { Id = conversationId, Type = info.Type });
+        return info.Type;
     }
 
     public static NotificationModel ToModel(NotificationRecord n) =>

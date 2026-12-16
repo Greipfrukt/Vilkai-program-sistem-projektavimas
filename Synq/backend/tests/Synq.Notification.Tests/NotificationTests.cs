@@ -5,6 +5,7 @@ using Synq.Common.Contracts;
 using Synq.Common.Events;
 using Synq.Common.Events.Outbox;
 using Synq.Common.Events.Payloads;
+using Synq.Common.Http;
 using Synq.TestKit;
 
 namespace Synq.Notification.Tests;
@@ -135,6 +136,44 @@ public sealed class NotificationTests(InfrastructureFixture infra) : IAsyncLifet
 
         Assert.Equal("@Bob labas", Assert.Single(await NotificationsOfAsync(bob)).Preview);
         Assert.Contains((bob, ana), _host.Directory.Calls);
+    }
+
+    [Fact]
+    public async Task Direct_conversation_missing_from_projection_is_asked_from_messaging_once()
+    {
+        var workspace = Guid.NewGuid();
+        var ana = await _host.UserAsync("Ana");
+        var bob = await _host.UserAsync("Bob");
+        // DM sukurtas anksčiau nei atsirado notification.events – conversation.created šis servisas nematė.
+        var oldDirect = Guid.CreateVersion7();
+        _host.Conversations.Conversations[oldDirect] = new ConversationInfo(
+            oldDirect, workspace, ConversationType.Direct, "Bob", [new UserRef(ana, "Ana"), new UserRef(bob, "Bob")]);
+
+        await _host.MessageAsync(workspace, oldDirect, ana, "Ana", "sena DM", [ana, bob]);
+        await _host.MessageAsync(workspace, oldDirect, ana, "Ana", "dar viena", [ana, bob]);
+
+        Assert.All(await NotificationsOfAsync(bob), n => Assert.Equal(NotificationType.DirectMessage, n.Type));
+        Assert.Equal(2, (await NotificationsOfAsync(bob)).Count);
+        // Paklausta siuntėjo vardu, o tipas įsimintas – antrą kartą neklausiama.
+        Assert.Equal([(oldDirect, ana)], _host.Conversations.Calls.ToList());
+    }
+
+    [Fact]
+    public async Task Unknown_conversation_with_messaging_down_fails_the_event_and_unknown_to_messaging_means_no_dm()
+    {
+        var workspace = Guid.NewGuid();
+        var ana = await _host.UserAsync("Ana");
+        var bob = await _host.UserAsync("Bob");
+        var unknown = Guid.CreateVersion7();
+
+        _host.Conversations.Unavailable = true;
+        await Assert.ThrowsAsync<HttpRequestException>(() => _host.MessageAsync(workspace, unknown, ana, "Ana", "labas", [ana, bob]));
+        Assert.Empty(await NotificationsOfAsync(bob));
+
+        // Pakartojimas, kai Messaging veikia, bet pokalbio nerado – laikoma kanalu, DIRECT_MESSAGE nekuriamas.
+        _host.Conversations.Unavailable = false;
+        await _host.MessageAsync(workspace, unknown, ana, "Ana", "labas", [ana, bob]);
+        Assert.Empty(await NotificationsOfAsync(bob));
     }
 
     [Fact]

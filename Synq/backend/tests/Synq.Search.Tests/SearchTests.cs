@@ -3,6 +3,7 @@ using System.Text.Json;
 using Synq.Common.Contracts;
 using Synq.Common.Events;
 using Synq.Common.Events.Payloads;
+using Synq.Common.Http;
 using Synq.Search.Api;
 using Synq.TestKit;
 
@@ -102,6 +103,69 @@ public sealed class SearchTests(InfrastructureFixture infra) : IAsyncLifetime
         // Įrašytas į projekciją – antrą kartą neklausiama.
         await _host.MessageAsync(workspace, channel, ana, "Ana", $"Dar kartą <@{oldUser}>");
         Assert.Single(_host.Directory.Calls, c => c.User == oldUser);
+    }
+
+    [Fact]
+    public async Task Conversation_missing_from_projection_is_learned_from_messaging_when_indexing()
+    {
+        var workspace = Guid.NewGuid();
+        var ana = await _host.UserAsync("Ana");
+        var bob = await _host.UserAsync("Bob");
+        // DM sukurtas anksčiau nei atsirado search.events – conversation.created šis servisas nematė.
+        var oldDirect = Guid.CreateVersion7();
+        _host.Conversations.Conversations[oldDirect] = new ConversationInfo(
+            oldDirect, workspace, ConversationType.Direct, "Bob", [new UserRef(ana, "Ana"), new UserRef(bob, "Bob")]);
+        _host.Grant(workspace, bob, oldDirect);
+
+        await _host.MessageAsync(workspace, oldDirect, ana, "Ana", "sena DM žinutė");
+
+        var hit = Assert.Single((await SearchAsync(bob, workspace, "q=sena")).GetProperty("items").EnumerateArray());
+        Assert.Equal("DIRECT", hit.GetProperty("conversationType").GetString());
+        Assert.Equal("Ana", hit.GetProperty("conversationName").GetString());
+        Assert.Equal([(oldDirect, ana)], _host.Conversations.Calls.ToList());
+    }
+
+    [Fact]
+    public async Task Sender_name_comes_from_auth_when_messaging_does_not_know_it()
+    {
+        var workspace = Guid.NewGuid();
+        var bob = await _host.UserAsync("Bob");
+        var oldUser = Guid.NewGuid();   // nėra nei Search, nei Messaging projekcijoje
+        _host.Directory.Names[oldUser] = "Alice";
+        var channel = await _host.ChannelAsync(workspace, "general");
+        _host.Grant(workspace, bob, channel);
+
+        await _host.MessageAsync(workspace, channel, oldUser, "Unknown user", "labas visiems");
+
+        var hit = (await SearchAsync(bob, workspace, "q=labas")).GetProperty("items")[0];
+        Assert.Equal("Alice", hit.GetProperty("sender").GetProperty("displayName").GetString());
+    }
+
+    [Fact]
+    public async Task Conversation_still_unknown_at_query_time_is_asked_as_the_viewer()
+    {
+        var workspace = Guid.NewGuid();
+        var ana = await _host.UserAsync("Ana");
+        var bob = await _host.UserAsync("Bob");
+        var group = Guid.CreateVersion7();
+        _host.Grant(workspace, bob, group);
+
+        // Indeksuojant Messaging nepasiekiamas – žinutė vis tiek indeksuojama.
+        _host.Conversations.Unavailable = true;
+        await _host.MessageAsync(workspace, group, ana, "Ana", "grupės planas");
+        _host.Conversations.Unavailable = false;
+        _host.Conversations.Conversations[group] = new ConversationInfo(
+            group, workspace, ConversationType.Group, "Ana, Carol", [new UserRef(ana, "Ana"), new UserRef(bob, "Bob"), new UserRef(Guid.NewGuid(), "Carol")]);
+
+        var hit = (await SearchAsync(bob, workspace, "q=planas")).GetProperty("items")[0];
+        Assert.Equal("GROUP", hit.GetProperty("conversationType").GetString());
+        Assert.Equal("Ana, Carol", hit.GetProperty("conversationName").GetString());
+        Assert.Contains((group, bob), _host.Conversations.Calls);
+
+        // Įsimintas – kita paieška Messaging nebeklausia.
+        var calls = _host.Conversations.Calls.Count;
+        await SearchAsync(bob, workspace, "q=planas");
+        Assert.Equal(calls, _host.Conversations.Calls.Count);
     }
 
     [Fact]
