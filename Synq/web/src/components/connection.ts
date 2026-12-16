@@ -10,7 +10,7 @@ export type ConnectionNotice = {
 
 export function connectionNotice({ online, connectionLost }: ConnectionState): ConnectionNotice | null {
   if (!online) {
-    return { kind: 'offline', text: 'You are offline. New messages and changes will not be saved until you reconnect.' }
+    return { kind: 'offline', text: 'You are offline. New messages will be sent when you reconnect.' }
   }
   if (connectionLost) {
     return { kind: 'reconnecting', text: 'Connection lost. Reconnecting…' }

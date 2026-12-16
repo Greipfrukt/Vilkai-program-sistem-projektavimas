@@ -73,6 +73,31 @@ describe('Outbox', () => {
     expect(outbox.next()?.request.clientRequestId).toBe('id-1')
   })
 
+  it('keeps an entry waiting for the connection without using up an attempt', () => {
+    const outbox = new Outbox(counterIds())
+    outbox.enqueue(A, { text: 'hi' })
+    outbox.next()
+    outbox.waitForConnection('id-1')
+    expect(outbox.list(A)[0]).toMatchObject({ status: 'pending', attempts: 0, waiting: true })
+    expect(outbox.next()?.attempts).toBe(1)
+  })
+
+  it('marks the whole queue waiting until something gets through', () => {
+    const outbox = new Outbox(counterIds())
+    outbox.enqueue(A, { text: 'failed' })
+    outbox.next()
+    outbox.fail('id-1', false)
+    outbox.enqueue(A, { text: 'first' })
+    outbox.enqueue(B, { text: 'second' })
+    outbox.next()
+    outbox.waitForConnection('id-2')
+    expect(outbox.list(A).map((e) => e.waiting)).toEqual([false, true])
+    expect(outbox.list(B)[0].waiting).toBe(true)
+    outbox.next()
+    outbox.ack('id-2')
+    expect(outbox.list(B)[0].waiting).toBe(false)
+  })
+
   it('discards an entry', () => {
     const outbox = new Outbox(counterIds())
     outbox.enqueue(A, { text: 'hi' })

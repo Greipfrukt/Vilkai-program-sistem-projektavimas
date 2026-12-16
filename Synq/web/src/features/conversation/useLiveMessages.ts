@@ -1,5 +1,5 @@
 import { useQueryClient, type QueryClient } from '@tanstack/react-query'
-import { useMemo } from 'react'
+import { useEffect, useMemo } from 'react'
 import { useRealtimeFrames } from '../../realtime/realtimeContext'
 import { useCurrentUser } from '../auth/authContext'
 import {
@@ -36,6 +36,12 @@ export function useLiveMessages(workspaceId: string) {
       fetchAfter: fetchMessagesAfter,
     })
   }, [queryClient, workspaceId])
+
+  useEffect(() => {
+    const resend = () => resendOutbox(queryClient)
+    window.addEventListener('online', resend)
+    return () => window.removeEventListener('online', resend)
+  }, [queryClient])
 
   useRealtimeFrames((frame) => {
     const listKey = conversationKeys.list(workspaceId)

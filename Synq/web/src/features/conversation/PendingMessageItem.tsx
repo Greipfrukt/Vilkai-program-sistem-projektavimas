@@ -21,17 +21,19 @@ export function PendingMessageItem({ entry, senderId, senderName, names, onRetry
         <div className="message__header">
           <span className="message__sender">{senderName}</span>
           <span className="message__status" role="status">
-            {failed ? 'Not sent' : 'Sending…'}
+            {failed ? 'Not sent' : entry.waiting ? 'Waiting for connection' : 'Sending…'}
           </span>
         </div>
         <p className="message__text">
           <MessageText text={entry.request.text} names={names} myUserId={senderId} />
         </p>
-        {failed && (
+        {(failed || entry.waiting) && (
           <div className="message__actions">
-            <Button variant="ghost" size="sm" onClick={onRetry}>
-              Retry
-            </Button>
+            {failed && (
+              <Button variant="ghost" size="sm" onClick={onRetry}>
+                Retry
+              </Button>
+            )}
             <Button variant="ghost" size="sm" onClick={onDiscard}>
               Discard
             </Button>
