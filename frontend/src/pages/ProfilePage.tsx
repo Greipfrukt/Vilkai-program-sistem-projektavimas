@@ -35,10 +35,10 @@ export default function ProfilePage() {
   };
 
   return (
-    <div className="mx-auto max-w-lg p-6">
-      <h1 className="mb-4 text-2xl font-bold">Profile settings</h1>
+    <div className="page-narrow">
+      <h1 className="page-title mb-4">Profile settings</h1>
       <form className="card" onSubmit={submit}>
-        <p className="mb-3 text-sm text-slate-600">
+        <p className="mb-3 text-body text-muted">
           @{me.tag} · {me.email} · joined {formatDateTime(me.createdAt!, me)}
         </p>
         <Field label="Display name">
@@ -82,7 +82,7 @@ export default function ProfilePage() {
         <button className="btn-primary" disabled={save.isPending}>
           Save
         </button>
-        {saved && <span className="ml-3 text-sm text-emerald-700">Saved</span>}
+        {saved && <span className="ml-3 text-body text-accent">Saved</span>}
         <ErrorText error={save.error} />
       </form>
     </div>
