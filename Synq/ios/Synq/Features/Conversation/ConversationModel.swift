@@ -137,6 +137,10 @@ final class ConversationModel {
         }
     }
 
+    func message(_ id: UUID) -> Message? {
+        messages.first { $0.id == id }
+    }
+
     private func refresh(_ messageId: UUID) async {
         guard let message = try? await api.message(messageId),
               let index = messages.firstIndex(where: { $0.id == messageId }) else { return }
