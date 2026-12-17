@@ -36,6 +36,7 @@ struct MessageList: View {
     let model: ConversationModel
     let rights: MessageRights
     let onEdit: (Message) -> Void
+    let onOpenThread: (Message) -> Void
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -49,11 +50,15 @@ struct MessageList: View {
                             }
                     }
                     ForEach(model.messages) { message in
-                        MessageRow(message: message, model: model, rights: rights) {
-                            onEdit(message)
-                        }
+                        MessageRow(
+                            message: message,
+                            model: model,
+                            rights: rights,
+                            onEdit: { onEdit(message) },
+                            onOpenThread: { onOpenThread(message) }
+                        )
                     }
-                    ForEach(model.pending) { item in
+                    ForEach(model.topPending) { item in
                         PendingRow(item: item) {
                             Task { await model.retry(item.id) }
                         }
@@ -68,7 +73,7 @@ struct MessageList: View {
             .onChange(of: model.messages.last?.id) {
                 withAnimation { proxy.scrollTo("bottom") }
             }
-            .onChange(of: model.pending.count) {
+            .onChange(of: model.topPending.count) {
                 withAnimation { proxy.scrollTo("bottom") }
             }
         }
@@ -80,6 +85,8 @@ struct MessageRow: View {
     let model: ConversationModel
     let rights: MessageRights
     let onEdit: () -> Void
+    // nil gijos viduje
+    var onOpenThread: (() -> Void)?
 
     @State private var confirmDelete = false
 
@@ -108,6 +115,15 @@ struct MessageRow: View {
                     ReactionBar(reactions: reactions, enabled: rights.canReact(message), toggle: react)
                         .padding(.top, 4)
                 }
+            }
+            let count = model.replyCount(of: message)
+            if count > 0, let onOpenThread {
+                Button(action: onOpenThread) {
+                    Label(count == 1 ? "1 reply" : "\(count) replies", systemImage: "arrowshape.turn.up.left")
+                        .font(.footnote.weight(.semibold))
+                }
+                .buttonStyle(.borderless)
+                .padding(.top, 2)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -144,6 +160,11 @@ struct MessageRow: View {
                 }
             } label: {
                 Label("Add reaction", systemImage: "face.smiling")
+            }
+        }
+        if let onOpenThread, rights.canReact(message), message.parentMessageId == nil {
+            Button(action: onOpenThread) {
+                Label("Reply in thread", systemImage: "arrowshape.turn.up.left")
             }
         }
         if let text = message.text, !message.deleted {
