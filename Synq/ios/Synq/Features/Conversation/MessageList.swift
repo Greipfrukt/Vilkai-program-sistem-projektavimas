@@ -17,6 +17,10 @@ struct MessageRights {
         canWrite && isMine(message) && message.kind == .user && !message.deleted
     }
 
+    func canReact(_ message: Message) -> Bool {
+        canWrite && message.kind == .user && !message.deleted
+    }
+
     // savo žinutes trina autorius, kitų kanaluose – owner/admin
     func canDelete(_ message: Message) -> Bool {
         guard message.kind == .user && !message.deleted else { return false }
@@ -99,6 +103,11 @@ struct MessageRow: View {
                     .foregroundStyle(.secondary)
             } else {
                 Text(message.text ?? "")
+                let reactions = model.reactions(of: message)
+                if !reactions.isEmpty {
+                    ReactionBar(reactions: reactions, enabled: rights.canReact(message), toggle: react)
+                        .padding(.top, 4)
+                }
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -113,8 +122,30 @@ struct MessageRow: View {
         }
     }
 
+    private func react(_ emoji: String) {
+        Task { await model.toggleReaction(emoji, on: message) }
+    }
+
     @ViewBuilder
     private var menu: some View {
+        if rights.canReact(message) {
+            ControlGroup {
+                ForEach(Emoji.quick, id: \.self) { code in
+                    Button(Emoji.glyph(code)) {
+                        react(code)
+                    }
+                }
+            }
+            Menu {
+                ForEach(Emoji.all, id: \.code) { item in
+                    Button("\(item.glyph)  \(Emoji.name(item.code))") {
+                        react(item.code)
+                    }
+                }
+            } label: {
+                Label("Add reaction", systemImage: "face.smiling")
+            }
+        }
         if let text = message.text, !message.deleted {
             Button {
                 UIPasteboard.general.string = text

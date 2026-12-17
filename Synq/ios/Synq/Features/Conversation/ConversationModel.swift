@@ -28,6 +28,9 @@ final class ConversationModel {
     // veiksmų klaidos (redagavimas, trynimas), jas rodom vartotojui
     var notice: String?
 
+    // reakcijos, pasikeitusios po žinutės užkrovimo (Message laukai nekeičiami)
+    private var reactionUpdates: [UUID: [Reaction]] = [:]
+
     // didžiausias seq be tarpų, įskaitant gijų atsakymus
     private(set) var lastSeq: Int64 = 0
     private var lastRead: Int64 = 0
@@ -114,6 +117,26 @@ final class ConversationModel {
         }
     }
 
+    func reactions(of message: Message) -> [Reaction] {
+        reactionUpdates[message.id] ?? message.reactions.map { Reaction($0) }
+    }
+
+    func toggleReaction(_ emoji: String, on message: Message) async {
+        let before = reactions(of: message)
+        let mine = before.contains { $0.emoji == emoji && $0.mine }
+        reactionUpdates[message.id] = Reaction.toggled(before, emoji, add: !mine)
+        do {
+            if mine {
+                try await api.removeReaction(emoji, from: message.id)
+            } else {
+                try await api.addReaction(emoji, to: message.id)
+            }
+        } catch {
+            reactionUpdates[message.id] = before
+            notice = error.userMessage
+        }
+    }
+
     func message(_ id: UUID) -> Message? {
         messages.first { $0.id == id }
     }
@@ -121,6 +144,7 @@ final class ConversationModel {
     private func refresh(_ messageId: UUID) async {
         guard let message = try? await api.message(messageId),
               let index = messages.firstIndex(where: { $0.id == messageId }) else { return }
+        reactionUpdates[messageId] = nil
         messages[index] = message
     }
 
@@ -130,6 +154,7 @@ final class ConversationModel {
 
         if let index = messages.firstIndex(where: { $0.id == message.id }) {
             if message.editVersion >= messages[index].editVersion {
+                reactionUpdates[message.id] = nil
                 messages[index] = message
             }
             return
@@ -155,6 +180,9 @@ final class ConversationModel {
         case .deleted(let conversationId, let messageId):
             guard conversationId == self.conversationId else { return }
             Task { await refresh(messageId) }
+        case .reactions(let conversationId, let messageId, let reactions):
+            guard conversationId == self.conversationId else { return }
+            reactionUpdates[messageId] = reactions.map { Reaction($0) }
         case .resync:
             Task { await catchUp() }
         default:

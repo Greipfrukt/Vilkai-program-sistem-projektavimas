@@ -20,6 +20,7 @@ final class RealtimeClient {
     enum Event {
         case message(Message)
         case deleted(conversationId: UUID, messageId: UUID)
+        case reactions(conversationId: UUID, messageId: UUID, reactions: [ReactionSummary])
         case readCursor
         case conversationCreated
         case channelUpdated(channelId: UUID, archived: Bool)
@@ -185,6 +186,11 @@ final class RealtimeClient {
             if let frame = try? decoder.decode(Frame<Deleted>.self, from: data) {
                 emit(.deleted(conversationId: frame.payload.conversationId, messageId: frame.payload.messageId))
             }
+        case "reaction.changed":
+            if let frame = try? decoder.decode(Frame<ReactionChanged>.self, from: data) {
+                let payload = frame.payload
+                emit(.reactions(conversationId: payload.conversationId, messageId: payload.messageId, reactions: payload.reactions))
+            }
         case "read-cursor.updated":
             emit(.readCursor)
         case "conversation.created":
@@ -246,6 +252,12 @@ private struct Frame<Payload: Decodable>: Decodable {
 private struct Deleted: Decodable {
     let conversationId: UUID
     let messageId: UUID
+}
+
+private struct ReactionChanged: Decodable {
+    let conversationId: UUID
+    let messageId: UUID
+    let reactions: [ReactionSummary]
 }
 
 private struct Revoked: Decodable {
