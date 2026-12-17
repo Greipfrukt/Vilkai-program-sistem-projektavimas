@@ -73,7 +73,7 @@ public static class InvitationsEndpoints
         await tx.CommitAsync(ct);
 
         var dto = (await LoadDtosAsync(db, db.Invitations.Where(i => i.Id == invitation.Id), now, ct))[0];
-        var webUrl = (configuration["Web:PublicUrl"] ?? "http://localhost:5173").TrimEnd('/');
+        var webUrl = (configuration["Web:PublicUrl"] ?? "http://localhost:4173").TrimEnd('/');
         var created = new CreatedInvitationDto(dto.Id, dto.WorkspaceId, dto.WorkspaceName, dto.Email, dto.InvitedBy,
             dto.Status, dto.CreatedAtUtc, dto.ExpiresAtUtc, $"{webUrl}/invite/{token}");
         return Results.Created((string?)null, created);
