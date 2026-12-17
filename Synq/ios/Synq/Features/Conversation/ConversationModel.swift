@@ -205,6 +205,10 @@ final class ConversationModel {
         }
     }
 
+    func message(_ id: UUID) -> Message? {
+        messages.first(where: { $0.id == id }) ?? replies.first(where: { $0.id == id })
+    }
+
     private func forgetUpdates(_ messageId: UUID) {
         reactionUpdates[messageId] = nil
         replyCounts[messageId] = nil
