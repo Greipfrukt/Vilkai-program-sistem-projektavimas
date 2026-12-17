@@ -8,8 +8,30 @@
 import SwiftUI
 import SynqKit
 
+struct MessageRights {
+    var me: UUID?
+    var canWrite = true
+    var canModerate = false
+
+    func canEdit(_ message: Message) -> Bool {
+        canWrite && isMine(message) && message.kind == .user && !message.deleted
+    }
+
+    // savo žinutes trina autorius, kitų kanaluose – owner/admin
+    func canDelete(_ message: Message) -> Bool {
+        guard message.kind == .user && !message.deleted else { return false }
+        return isMine(message) ? canWrite : canModerate
+    }
+
+    private func isMine(_ message: Message) -> Bool {
+        message.sender.userId == me
+    }
+}
+
 struct MessageList: View {
     let model: ConversationModel
+    let rights: MessageRights
+    let onEdit: (Message) -> Void
 
     var body: some View {
         ScrollViewReader { proxy in
@@ -23,7 +45,9 @@ struct MessageList: View {
                             }
                     }
                     ForEach(model.messages) { message in
-                        MessageRow(message: message)
+                        MessageRow(message: message, model: model, rights: rights) {
+                            onEdit(message)
+                        }
                     }
                     ForEach(model.pending) { item in
                         PendingRow(item: item) {
@@ -47,8 +71,13 @@ struct MessageList: View {
     }
 }
 
-private struct MessageRow: View {
+struct MessageRow: View {
     let message: Message
+    let model: ConversationModel
+    let rights: MessageRights
+    let onEdit: () -> Void
+
+    @State private var confirmDelete = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 2) {
@@ -70,13 +99,45 @@ private struct MessageRow: View {
                     .foregroundStyle(.secondary)
             } else {
                 Text(message.text ?? "")
-                    .textSelection(.enabled)
+            }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .contentShape(Rectangle())
+        .contextMenu { menu }
+        .confirmationDialog("Delete this message?", isPresented: $confirmDelete, titleVisibility: .visible) {
+            Button("Delete", role: .destructive) {
+                Task { await model.delete(message) }
+            }
+        } message: {
+            Text("Everyone will see that a message was deleted.")
+        }
+    }
+
+    @ViewBuilder
+    private var menu: some View {
+        if let text = message.text, !message.deleted {
+            Button {
+                UIPasteboard.general.string = text
+            } label: {
+                Label("Copy", systemImage: "doc.on.doc")
+            }
+        }
+        if rights.canEdit(message) {
+            Button(action: onEdit) {
+                Label("Edit", systemImage: "pencil")
+            }
+        }
+        if rights.canDelete(message) {
+            Button(role: .destructive) {
+                confirmDelete = true
+            } label: {
+                Label("Delete", systemImage: "trash")
             }
         }
     }
 }
 
-private struct PendingRow: View {
+struct PendingRow: View {
     let item: ConversationModel.Pending
     let retry: () -> Void
 

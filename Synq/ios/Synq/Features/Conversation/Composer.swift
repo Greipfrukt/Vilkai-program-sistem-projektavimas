@@ -6,10 +6,12 @@
 //
 
 import SwiftUI
+import SynqKit
 
 struct Composer: View {
     @Binding var text: String
     let placeholder: String
+    var icon = "arrow.up.circle.fill"
     let send: () -> Void
 
     @FocusState private var focused: Bool
@@ -33,7 +35,7 @@ struct Composer: View {
                         focused = true
                     }
                 Button(action: send) {
-                    Image(systemName: "arrow.up.circle.fill")
+                    Image(systemName: icon)
                         .font(.title)
                 }
                 .disabled(!canSend)
@@ -47,5 +49,60 @@ struct Composer: View {
         .padding(.horizontal)
         .padding(.vertical, 8)
         .background(.bar)
+    }
+}
+
+// rašymo laukas su redagavimo režimu
+struct MessageComposer: View {
+    let model: ConversationModel
+    let placeholder: String
+    @Binding var editing: Message?
+
+    @State private var draft = ""
+
+    var body: some View {
+        VStack(spacing: 0) {
+            if editing != nil {
+                HStack {
+                    Label("Editing message", systemImage: "pencil")
+                        .font(.footnote)
+                        .foregroundStyle(.secondary)
+                    Spacer()
+                    Button("Cancel") {
+                        editing = nil
+                    }
+                    .font(.footnote)
+                }
+                .padding(.horizontal)
+                .padding(.top, 8)
+                .background(.bar)
+            }
+            Composer(
+                text: $draft,
+                placeholder: placeholder,
+                icon: editing == nil ? "arrow.up.circle.fill" : "checkmark.circle.fill",
+                send: submit
+            )
+        }
+        .onChange(of: editing?.id) {
+            draft = editing?.text ?? ""
+        }
+    }
+
+    private func submit() {
+        let text = draft.trimmed
+        guard let message = editing else {
+            draft = ""
+            Task { await model.send(text) }
+            return
+        }
+        Task {
+            if await model.edit(message, to: text) {
+                editing = nil
+            } else if let latest = model.message(message.id) {
+                // po EDIT_CONFLICT redaguojam naujausią versiją, juodraštis lieka
+                editing = latest.deleted ? nil : latest
+            }
+        }
     }
 }

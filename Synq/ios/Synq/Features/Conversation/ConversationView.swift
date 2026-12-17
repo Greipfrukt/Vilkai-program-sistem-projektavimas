@@ -11,27 +11,39 @@ import SynqKit
 struct ConversationView: View {
     @Environment(RealtimeClient.self) private var realtime
     @Environment(WorkspaceStore.self) private var store
+    @Environment(SessionStore.self) private var session
 
     let title: String
     let placeholder: String
     // nil, jei rašyti galima
     let readOnlyReason: String?
+    let canModerate: Bool
 
     @State private var model: ConversationModel
-    @State private var draft = ""
+    @State private var editing: Message?
     @State private var subscription: UUID?
 
-    init(conversationId: UUID, title: String, placeholder: String, readOnlyReason: String? = nil, api: APIClient) {
+    init(
+        conversationId: UUID, title: String, placeholder: String,
+        readOnlyReason: String? = nil, canModerate: Bool = false, api: APIClient
+    ) {
         self.title = title
         self.placeholder = placeholder
         self.readOnlyReason = readOnlyReason
+        self.canModerate = canModerate
         _model = State(initialValue: ConversationModel(conversationId: conversationId, api: api))
+    }
+
+    private var rights: MessageRights {
+        MessageRights(me: session.user?.id, canWrite: readOnlyReason == nil, canModerate: canModerate)
     }
 
     var body: some View {
         Group {
             if model.loaded {
-                MessageList(model: model)
+                MessageList(model: model, rights: rights) { message in
+                    editing = message
+                }
             } else {
                 ProgressView()
             }
@@ -50,12 +62,16 @@ struct ConversationView: View {
                     .padding()
                     .background(.bar)
             } else {
-                Composer(text: $draft, placeholder: placeholder) {
-                    let text = draft.trimmed
-                    draft = ""
-                    Task { await model.send(text) }
-                }
+                MessageComposer(model: model, placeholder: placeholder, editing: $editing)
             }
+        }
+        .alert(
+            "Something went wrong",
+            isPresented: Binding(get: { model.notice != nil }, set: { if !$0 { model.notice = nil } })
+        ) {
+            Button("OK") {}
+        } message: {
+            Text(model.notice ?? "")
         }
         .navigationTitle(title)
         .navigationBarTitleDisplayMode(.inline)

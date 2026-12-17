@@ -25,6 +25,8 @@ final class ConversationModel {
     private(set) var hasMore = false
     private(set) var loaded = false
     var error: String?
+    // veiksmų klaidos (redagavimas, trynimas), jas rodom vartotojui
+    var notice: String?
 
     // didžiausias seq be tarpų, įskaitant gijų atsakymus
     private(set) var lastSeq: Int64 = 0
@@ -90,6 +92,38 @@ final class ConversationModel {
         }
     }
 
+    func edit(_ message: Message, to text: String) async -> Bool {
+        do {
+            apply(try await api.editMessage(message.id, text: text, expectedEditVersion: message.editVersion))
+            return true
+        } catch let error as SynqError where error.code == "EDIT_CONFLICT" {
+            await refresh(message.id)
+            notice = "This message was changed in the meantime. Check it and try again."
+        } catch {
+            notice = error.userMessage
+        }
+        return false
+    }
+
+    func delete(_ message: Message) async {
+        do {
+            try await api.deleteMessage(message.id)
+            await refresh(message.id)
+        } catch {
+            notice = error.userMessage
+        }
+    }
+
+    func message(_ id: UUID) -> Message? {
+        messages.first { $0.id == id }
+    }
+
+    private func refresh(_ messageId: UUID) async {
+        guard let message = try? await api.message(messageId),
+              let index = messages.firstIndex(where: { $0.id == messageId }) else { return }
+        messages[index] = message
+    }
+
     func apply(_ message: Message) {
         guard message.conversationId == conversationId else { return }
         pending.removeAll { $0.id == message.clientRequestId }
@@ -120,12 +154,7 @@ final class ConversationModel {
             apply(message)
         case .deleted(let conversationId, let messageId):
             guard conversationId == self.conversationId else { return }
-            Task {
-                if let message = try? await api.message(messageId),
-                   let index = messages.firstIndex(where: { $0.id == messageId }) {
-                    messages[index] = message
-                }
-            }
+            Task { await refresh(messageId) }
         case .resync:
             Task { await catchUp() }
         default:
