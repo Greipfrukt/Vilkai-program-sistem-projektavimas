@@ -99,6 +99,9 @@ struct MessageComposer: View {
         Task {
             if await model.edit(message, to: text) {
                 editing = nil
+            } else if let latest = model.message(message.id) {
+                // po EDIT_CONFLICT redaguojam naujausią versiją, juodraštis lieka
+                editing = latest.deleted ? nil : latest
             }
         }
     }
