@@ -6,6 +6,8 @@ export type Invitation = Schemas['Invitation']
 export type CreatedInvitation = Schemas['CreatedInvitation']
 export type InvitationPreview = Schemas['InvitationPreview']
 
+export const INVITATION_REFRESH_MS = 10_000
+
 export const invitationKeys = {
   // po ['ws', id], kad išsivalytų perjungiant workspace
   forWorkspace: (workspaceId: string) => ['ws', workspaceId, 'invitations'] as const,
@@ -52,6 +54,8 @@ export function useMyInvitations() {
   return useQuery({
     queryKey: invitationKeys.mine,
     queryFn: () => call(api.GET('/invitations', { params: { query: { limit: 100 } } })),
+    refetchInterval: INVITATION_REFRESH_MS,
+    refetchOnWindowFocus: 'always',
     select: (page) => page.items,
   })
 }
