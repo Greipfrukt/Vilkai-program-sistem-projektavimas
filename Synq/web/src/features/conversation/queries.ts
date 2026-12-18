@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { api, ApiError, call, type Schemas } from '../../api/client'
+import { newConversationRetryDelay, retryNewConversation } from '../../api/retry'
 import { useToast } from '../../components/toastContext'
 import { applyReadState, type ConversationPage } from './conversations'
 import {
@@ -38,6 +39,8 @@ export function useMessageHistory(workspaceId: string, conversationId: string) {
           },
         }),
       ),
+    retry: retryNewConversation,
+    retryDelay: newConversationRetryDelay,
     initialPageParam: undefined as number | undefined,
     getPreviousPageParam: (oldestPage) => olderPageParam(oldestPage),
     getNextPageParam: () => undefined,
